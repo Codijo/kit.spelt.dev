@@ -165,12 +165,27 @@ desabilitado com motivo ensina o usuário.
 ```blade
 <x-ui.modal title="Editar Empresa" size="50%" position="right" layout="drawer" xMethod="companiesShow">
     @slot('trigger') <button>Editar</button> @endslot
-    <form @submit.prevent="update($event); open = false"> … </form>
+    <form @submit.prevent="update($event)"> … </form>
 </x-ui.modal>
 ```
 
 O registro continua visível ao lado enquanto se edita, e formulário longo rola sem empurrar
 a página. `xMethod` faz o modal herdar o escopo Alpine da tela em vez de criar um novo.
+
+**Salvar não fecha o drawer.** Quem salva no meio da edição, para não perder o trabalho, quer
+continuar onde estava. O toast confirma por cima do drawer, e quem fecha é o botão secundário,
+que se chama **Fechar** e não "Cancelar": ao lado de um Salvar que não fecha, "Cancelar"
+sugeriria desfazer. Fechar junto do envio (`update($event); open = false`) tem ainda outro
+defeito: o drawer some antes de a resposta chegar e leva junto o erro de validação.
+
+- **Formulário de inclusão** (um drawer que cria) pode fechar, mas só quando deu certo: o método
+  devolve `true`/`false` e o form decide (`save().then(ok => { if (ok) open = false })`). Se o
+  mesmo drawer inclui e edita, o rótulo do secundário acompanha o modo ("Cancelar" ao incluir,
+  "Fechar" ao editar).
+- **Ação** num modal (descartar, reenviar, confirmar) fecha: não há trabalho em andamento para
+  preservar.
+
+Decisão do Otávio em 2026-11-10, vinda da Fábrica de Lead.
 
 **Campos com `name=` e `:value="item.x"`, lidos por FormData:**
 
@@ -387,7 +402,7 @@ E os globais:
 - [ ] `@vite` no rodapé do `@section('content')`, **não** em `@push('scripts')`
 - [ ] Componente como função + `alpine:init` → `window.Alpine.data(...)`
 - [ ] `show` em duas colunas, com Controles / Informações / Ações Rápidas
-- [ ] Edição em drawer `position="right" layout="drawer"`
+- [ ] Edição em drawer `position="right" layout="drawer"`; Salvar não fecha, secundário "Fechar"
 - [ ] 422 no campo, 400 no toast, mensagem de negócio vinda da API
 - [ ] Excluir via `$store.confirm`
 - [ ] Listagem com `...window.paginated()` + `<x-shared.pagination>`, e filtros em `reload()`

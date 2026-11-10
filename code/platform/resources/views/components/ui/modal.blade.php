@@ -15,6 +15,10 @@
 
   O estado (`open`) é do próprio componente e o `trigger` é quem abre — quem usa não
   precisa declarar nada. Para abrir de fora, despache `open-modal` com o `modalId`.
+
+  Na EDIÇÃO, Salvar não fecha: nada de `update($event); open = false` no submit. O toast
+  confirma e o secundário, "Fechar", é quem fecha. Inclusão fecha só quando deu certo.
+  Regra completa no DESIGN.md §5.
 --}}
 @props([
     'title' => null,
