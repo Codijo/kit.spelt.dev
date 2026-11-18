@@ -7,8 +7,10 @@ use Illuminate\Support\Str;
 it('troca token SSO por sessão local do produto', function () {
     $tenant = (string) Str::ulid();
 
+    config(['services.spelt.api_key' => 'splt_live_chave_do_produto']);
+
     Http::fake([
-        '*/api/public/sso/validate*' => Http::response(['data' => [
+        '*/api/seller/external/v1/sso/validate*' => Http::response(['data' => [
             'tenant_id' => $tenant,
             'tenant_email' => 'joao@acme.com',
             'tenant_name' => 'Acme',
@@ -23,10 +25,14 @@ it('troca token SSO por sessão local do produto', function () {
 
     expect(Account::where('spelt_tenant_id', $tenant)->exists())->toBeTrue()
         ->and($res->json('data.token'))->not->toBeEmpty();
+
+    // A validação vai com a API Key: é ela que faz o Spelt recusar token emitido pela Loja de outro Seller.
+    Http::assertSent(fn ($request) => str_contains($request->url(), '/api/seller/external/v1/sso/validate')
+        && $request->hasHeader('Authorization', 'Bearer splt_live_chave_do_produto'));
 });
 
 it('rejeita token SSO inválido (401)', function () {
-    Http::fake(['*/api/public/sso/validate*' => Http::response([], 422)]);
+    Http::fake(['*/api/seller/external/v1/sso/validate*' => Http::response([], 404)]);
 
     $this->postJson('/api/spelt/sso', ['token' => 'ruim'])->assertStatus(401);
 });

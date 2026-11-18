@@ -187,7 +187,9 @@ O Spelt manda o Customer para `{app_url}?spelt_token=…` e a **app_url é a RAI
 isso o token é consumido no **middleware do guard** (`EnsureAuthenticated`), que intercepta
 `?spelt_token=` em QUALQUER URL — não numa rota `/auth/spelt` dedicada (mantida como fallback).
 
-1. Valida em `GET {SPELT_API_URL}/api/public/sso/validate?token=...` (uso único, 60s).
+1. Valida em `GET {SPELT_API_URL}/api/seller/external/v1/sso/validate?token=...` com a API Key (uso único, 60s).
+   Só aceita token emitido pela conta da chave; a rota pública `/public/sso/validate`, sem chave, aceitava token da
+   Loja de qualquer Seller (2026-11-18).
 2. Payload: `tenant_id`, `tenant_email`, `tenant_name`, `panel_url`, `subscriptions[]`
    (cada uma com `status`, **`has_access`**, `trial_end`).
 3. `firstOrCreate` da **Account** (por `spelt_tenant_id`) — grava também `spelt_panel_url`
@@ -601,7 +603,7 @@ Billing · Planos (CRUD) · Faturas · Pagamentos · Cupons · Wallet · Prorati
 |---|---|---|
 | `GET /plan/{id}` retorna features do plano | **Já existe** (integration-base.md) | Não |
 | `has_access` no DTO de subscription + webhooks `access_blocked/restored` | **Já existe** (delinquency-handling.md) | Não |
-| `/api/public/sso/validate` (uso único, 60s) | **Já existe** (laravel.md) | Não |
+| `/api/seller/external/v1/sso/validate` (uso único, 60s, com a API Key; recusa token de outro Seller) | **Já existe** desde 2026-11-18 (sso-seller.md) | Não |
 | Enriquecer payload de webhook/SSO com features do plano | **Otimização futura** — evita chamada extra a `GET /plan` | Não |
 | `POST /plan-category` aceitar `app_url`, `icon_url`, `show_on_dashboard`, `dashboard_order`, `group_name` + `PUT /plan-category/{id}` | **Feito 2026-09-04** (Fábrica de Lead). Sem os campos de dashboard a categoria nasce inútil: o cliente assina e não tem por onde entrar. O `PUT` é o que torna o provisionamento por API idempotente | **Sim** para provisionar catálogo por API |
 | `plan_name`/`plan_slug` no `SubscriptionDTO` dos webhooks | Hoje vem só `plan_id`; o kit contorna buscando o plano no `EntitlementService`. Enviar no payload eliminaria a dependência | Não (contornado) |

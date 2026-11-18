@@ -191,11 +191,17 @@ class SpeltClient
         return $this->lastError;
     }
 
-    /** Valida um token de SSO (endpoint público, sem auth). Retorna os dados do customer. */
+    /**
+     * Valida (e consome) um token de SSO com a API Key do produto. Retorna os dados do customer, ou null.
+     *
+     * Usa `GET /seller/external/v1/sso/validate`, que só entrega token emitido pela conta da chave. A rota pública
+     * (`/public/sso/validate`, sem chave) aceitava token gerado pela Loja de QUALQUER Seller do Spelt: alguém criava a
+     * própria Loja, gerava um token e o entregava ao produto, que abria conta e espelhava as assinaturas do payload
+     * (incidente de 2026-11-18 no Spelt). Token de outra conta volta 404, como token vencido.
+     */
     public function validateSso(string $token): ?array
     {
-        $response = Http::acceptJson()->timeout(10)
-            ->get($this->url('/api/public/sso/validate'), ['token' => $token]);
+        $response = $this->http()->get($this->externalUrl('sso/validate'), ['token' => $token]);
 
         return $response->successful() ? $response->json('data') : null;
     }
