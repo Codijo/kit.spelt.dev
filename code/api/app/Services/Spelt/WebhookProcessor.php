@@ -6,6 +6,7 @@ use App\Enums\Status\Core\AccountStatus;
 use App\Models\Core\Account\Account;
 use App\Services\Billing\CreditService;
 use App\Services\Core\Account\AccountService;
+use App\Services\Core\Account\MemberSync;
 
 /**
  * Roteia um evento de webhook do Spelt para a ação de domínio. Roda dentro do
@@ -24,6 +25,7 @@ class WebhookProcessor
         private readonly \App\Contracts\ProductProvisioner $provisioner,
         private readonly SubscriptionSync $subscriptions,
         private readonly SpeltClient $spelt,
+        private readonly MemberSync $members,
     ) {}
 
     public function handle(string $event, array $data): void
@@ -34,6 +36,11 @@ class WebhookProcessor
             'seller.customer.suspended'          => $this->accountStatus($data, AccountStatus::SUSPENDED),
             'seller.customer.cancelled'          => $this->customerCancelled($data),
             'seller.customer.updated'            => $this->customerUpdated($data),
+
+            // Membros da conta do cliente: um usuário por pessoa, com o papel do Spelt (MemberSync).
+            'seller.customer.user.created',
+            'seller.customer.user.updated'       => $this->memberUpserted($data),
+            'seller.customer.user.removed'       => $this->memberRemoved($data),
 
             // Estado da assinatura sempre pelo SubscriptionSync (status + has_access autoritativos).
             'seller.subscription.created',
@@ -102,6 +109,23 @@ class WebhookProcessor
 
         if ($account && $name && $account->name !== $name) {
             $account->update(['name' => $name]);
+        }
+    }
+
+    // === membros ===
+
+    /** Só conta que o produto conhece: o Seller recebe os membros de todos os clientes dele, de qualquer produto. */
+    private function memberUpserted(array $data): void
+    {
+        if (($account = $this->account($data)) && ! empty($data['id'])) {
+            $this->members->apply($account, $data);
+        }
+    }
+
+    private function memberRemoved(array $data): void
+    {
+        if (($account = $this->account($data)) && ! empty($data['id'])) {
+            $this->members->remove($account, (string) $data['id']);
         }
     }
 

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Model;
  * Registro de acesso à aplicação (Marco Civil, art. 15): data, hora e IP de uso da API autenticada.
  * Uma linha por usuário, IP, porta e dia, com o primeiro e o último uso. Sem a porta (0), é uma linha
  * por dia; com ela, uma por conexão, que é o que um pedido sobre IP compartilhado (CGNAT) pergunta.
+ * Na sessão de suporte do Spelt a linha é outra, com quem do Seller usou (`impersonator_*`).
  *
  * O login não está aqui: ele acontece no Spelt, que é quem o registra.
  *
@@ -31,6 +32,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $user_id
  * @property string|null $spelt_user_id
  * @property string $email
+ * @property string|null $impersonator_spelt_user_id
+ * @property string $impersonator_email
  * @property string $ip
  * @property int $port
  * @property string|null $user_agent
@@ -55,6 +58,8 @@ class AccessLog extends Model
         'user_id',
         'spelt_user_id',
         'email',
+        'impersonator_spelt_user_id',   // sessão de suporte: quem do Seller usou no lugar do membro
+        'impersonator_email',           // '' = o próprio membro
 
         // === De onde ===
         'ip',

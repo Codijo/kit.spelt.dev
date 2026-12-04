@@ -30,7 +30,7 @@ class SsoController extends Controller
 
         if (! $apiToken) {
             return redirect()->route('landing')
-                ->withErrors(['sso' => 'Não foi possível autenticar via Spelt. Token inválido ou expirado.']);
+                ->withErrors(['sso' => $this->sso->refusal ?? 'Não foi possível autenticar via Spelt. Token inválido ou expirado.']);
         }
 
         return redirect()->route('dashboard')->withCookie(TokenCookie::make($apiToken));

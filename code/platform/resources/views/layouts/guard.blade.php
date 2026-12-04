@@ -18,6 +18,7 @@
             @include('layouts.partials.header')
 
             <main class="flex-1 overflow-y-auto">
+                @include('layouts.partials.impersonation_banner')
                 @include('layouts.partials.conversion_nudge')
                 {{-- Largo (padrão App), não centralizado num column estreito --}}
                 <div class="px-6 py-6 lg:px-8">

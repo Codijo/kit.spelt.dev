@@ -7,6 +7,9 @@ use Illuminate\Support\Facades\Schedule;
 // Cura drift de webhook perdido (o gate é local-first). Ver spec §8.3.
 Schedule::command('spelt:reconcile')->hourly();
 
+// Membros da conta no Spelt: quem saiu do time do cliente perde o acesso mesmo com o webhook perdido (MemberSync).
+Schedule::command('spelt:members:reconcile')->hourlyAt(20);
+
 // Consumo de crédito para o Spelt, que é o dono do saldo (CreditUsageReporter). Sem isto o lote
 // vence com o `quantity_remaining` cheio e o cliente perde de novo o que já usou.
 Schedule::command('spelt:credit:flush')->everyFiveMinutes()->withoutOverlapping();

@@ -42,8 +42,13 @@ class AccessLogCommand extends Command
             return self::INVALID;
         }
 
+        $email = $filters['email'] ?? null;
+        unset($filters['email']);
+
         $rows = AccessLog::query()
             ->where($filters)
+            // O e-mail acha também a sessão de suporte em que essa pessoa do Spelt usou a conta de um membro.
+            ->when($email, fn ($q) => $q->where(fn ($w) => $w->where('email', $email)->orWhere('impersonator_email', $email)))
             ->when($this->option('from'), fn ($q, $from) => $q->where('date', '>=', Carbon::parse($from)->toDateString()))
             ->when($this->option('to'), fn ($q, $to) => $q->where('date', '<=', Carbon::parse($to)->toDateString()))
             ->orderBy('first_seen_at')
@@ -58,7 +63,7 @@ class AccessLogCommand extends Command
         }
 
         $this->table(
-            ['Dia', 'Primeiro uso', 'Último uso', 'IP', 'Porta', 'E-mail', 'Conta', 'Navegador'],
+            ['Dia', 'Primeiro uso', 'Último uso', 'IP', 'Porta', 'E-mail', 'Suporte do Spelt', 'Conta', 'Navegador'],
             $rows->map(fn (AccessLog $log) => [
                 $log->date->toDateString(),
                 $log->first_seen_at->format('H:i:s'),
@@ -66,6 +71,7 @@ class AccessLogCommand extends Command
                 $log->ip,
                 $log->port ?: '—',
                 $log->email,
+                $log->impersonator_email ?: '—',
                 $log->account_id,
                 $log->user_agent,
             ]),

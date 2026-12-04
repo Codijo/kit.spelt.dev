@@ -21,6 +21,9 @@ use Laravel\Sanctum\PersonalAccessToken as SanctumPersonalAccessToken;
  * @property array|null $abilities
  * @property string|null $ip_address
  * @property string|null $user_agent
+ * @property string|null $impersonator_spelt_user_id
+ * @property string|null $impersonator_name
+ * @property string|null $impersonator_email
  * @property \Carbon\Carbon|null $last_used_at
  * @property \Carbon\Carbon|null $expires_at
  */
@@ -33,6 +36,11 @@ class PersonalAccessToken extends SanctumPersonalAccessToken
         'expires_at',
         'ip_address',
         'user_agent',
+
+        // Sessão de suporte do Spelt: quem do Seller está no lugar do membro (o registro de acesso grava)
+        'impersonator_spelt_user_id',
+        'impersonator_name',
+        'impersonator_email',
     ];
 
     protected static function boot()

@@ -13,9 +13,14 @@ use Illuminate\Support\Str;
 /**
  * Cria/atualiza Account e User a partir dos payloads do Spelt (webhook e SSO).
  * SSO-only: o usuário nasce com senha aleatória (nunca usada). Spec §8.1/§8.2.
+ *
+ * Usuário é pessoa: nasce do membro do Spelt (`user` do SSO e eventos de membro, pelo MemberSync). Os webhooks de
+ * conta, assinatura e crédito não criam usuário — o e-mail deles é o da conta, não o de alguém do time.
  */
 class AccountService
 {
+    public function __construct(private readonly MemberSync $members) {}
+
     /** Garante a conta existir (por `spelt_tenant_id`). */
     public function ensure(string $speltTenantId, ?string $name = null): Account
     {
@@ -33,7 +38,7 @@ class AccountService
         return $account;
     }
 
-    /** Cria/atualiza a conta (e o usuário, se houver e-mail) a partir de um webhook. */
+    /** Cria/atualiza a conta a partir de um webhook. */
     public function upsertFromWebhook(array $data): Account
     {
         // CustomerDTO expõe o customer como `id`/`name`/`email`; DTOs de subscription/invoice/credit
@@ -42,20 +47,23 @@ class AccountService
         $name = $data['customer_name'] ?? $data['name'] ?? null;
         $email = $data['customer_email'] ?? $data['email'] ?? null;
 
-        $account = $this->ensure($customerId, $name ?? $email);
-
-        if (! empty($email)) {
-            $this->upsertUser($account, $email, $name);
-        }
-
-        return $account;
+        return $this->ensure($customerId, $name ?? $email);
     }
 
-    /** Resolve conta + usuário a partir do payload validado de SSO. */
+    /**
+     * Resolve conta + usuário a partir do payload validado de SSO.
+     *
+     * Com `user` (o membro que entrou), um usuário por pessoa, com o papel do Spelt. Sem ele (Spelt antigo ou acesso
+     * delegado, que o Spelt manda `null`), o usuário da conta pelo `tenant_email`, como era.
+     */
     public function upsertFromSso(array $customer): array
     {
         $account = $this->ensure($customer['tenant_id'], $customer['tenant_name'] ?? $customer['tenant_email'] ?? null);
-        $user = $this->upsertUser($account, $customer['tenant_email'], $customer['tenant_name'] ?? null);
+        $member = $customer['user'] ?? null;
+
+        $user = is_array($member) && ! empty($member['id'])
+            ? $this->members->apply($account, $member)
+            : $this->upsertUser($account, $customer['tenant_email'], $customer['tenant_name'] ?? null);
 
         // Aprende o portal Customer do Seller a partir do payload do SSO (`panel_url` = .../guard).
         // É o que dispensa a env SPELT_CUSTOMER_PORTAL_URL: o managePortal() usa este valor.

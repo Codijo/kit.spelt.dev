@@ -11,6 +11,12 @@ export default () => ({
   error: null,
 
   user: null,
+  // Papel do membro no Spelt (`admin`, `operations`, `support`, `financial`, `marketing`) ou null. Só o Admin
+  // administra a conta (rotas `account.admin` da API, como o link do portal).
+  role: null,
+  isAdmin: false,
+  // Preenchido ({ name, email }) na sessão de suporte do Spelt: alguém do Seller no lugar do membro.
+  impersonation: null,
   account: null,
   subscription: null,
   entitlements: {},
@@ -27,6 +33,9 @@ export default () => ({
       const { data } = await axios.get('/api/me');
       const d = data.data || {};
       this.user = d.user;
+      this.role = d.user?.role ?? null;
+      this.isAdmin = !!d.user?.is_admin;
+      this.impersonation = d.impersonation ?? null;
       this.account = d.account;
       this.subscription = d.subscription;
       this.entitlements = d.entitlements || {};
@@ -52,6 +61,12 @@ export default () => ({
       const { data } = await axios.post('/api/spelt/portal-link', target ? { target } : {});
       window.location.href = data.data.url;
     } catch (e) {
+      // 403 = o papel do membro não administra a conta; a API já responde com o motivo.
+      if (e.response?.status === 403 && e.response.data?.message) {
+        this.error = e.response.data.message;
+        window.Alpine?.store('flash')?.warning(this.error);
+        return;
+      }
       this.error = 'Não foi possível abrir o portal de assinatura.';
     }
   },

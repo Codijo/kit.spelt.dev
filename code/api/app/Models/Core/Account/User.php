@@ -3,6 +3,7 @@
 namespace App\Models\Core\Account;
 
 use App\Enums\Status\Core\UserStatus;
+use App\Enums\Type\Core\UserRole;
 use App\Traits\Concerns\Scope;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,7 +16,8 @@ use Laravel\Sanctum\HasApiTokens;
  * Class User
  *
  * Usuário do produto, sempre vinculado a uma Account (= Tenant do Spelt espelhado).
- * Nasce do handoff do Spelt (SSO ou webhook `customer.created`); o kit é SSO-only e
+ * É uma pessoa: o membro da conta no Spelt, com o papel de lá (`user` do SSO, webhooks
+ * `seller.customer.user.*` e spelt:members:reconcile, pelo MemberSync). O kit é SSO-only e
  * NÃO gere senha — a coluna existe por compatibilidade com o Authenticatable e é
  * preenchida com valor aleatório na provisão. Ver docs/technical/starter-kit.md §12.
  *
@@ -25,7 +27,8 @@ use Laravel\Sanctum\HasApiTokens;
  * - Servir de âncora do isolamento (`account_id` → forCurrentAccount)
  *
  * Regras de negócio ficam nos Services:
- * - App\Services\Core\Account\AccountService — cria/atualiza o usuário a partir do Spelt
+ * - App\Services\Core\Account\MemberSync — cria, atualiza e desativa o usuário a partir do membro do Spelt
+ * - App\Services\Core\Account\AccountService — resolve conta + usuário no SSO
  *
  * @property string $id
  * @property string $account_id
@@ -34,6 +37,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string $email
  * @property string|null $avatar_url
  * @property UserStatus $status
+ * @property UserRole|null $role
  * @property \Carbon\Carbon|null $email_verified_at
  * @property \Carbon\Carbon|null $last_login_at
  * @property array|null $metadata
@@ -62,6 +66,7 @@ class User extends Authenticatable
 
         // === Status / acesso ===
         'status',           // UserStatus
+        'role',             // UserRole — espelho do papel do membro no Spelt; nulo = opera
         'password',         // não gerido (SSO-only) — random na provisão
         'email_verified_at',
         'last_login_at',
@@ -79,6 +84,7 @@ class User extends Authenticatable
     {
         return [
             'status' => UserStatus::class,
+            'role' => UserRole::class,
             'email_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
             'password' => 'hashed',
@@ -99,5 +105,19 @@ class User extends Authenticatable
     public function isActive(): bool
     {
         return $this->status === UserStatus::ACTIVE;
+    }
+
+    /** Administra a conta (UserRole::managesAccount). Sem papel, opera. */
+    public function isAdmin(): bool
+    {
+        return $this->role?->managesAccount() ?? false;
+    }
+
+    /** O token desta requisição é de uma sessão de suporte do Spelt (alguém do Seller no lugar do membro). */
+    public function isImpersonated(): bool
+    {
+        $token = $this->currentAccessToken();
+
+        return $token instanceof PersonalAccessToken && $token->impersonator_spelt_user_id !== null;
     }
 }

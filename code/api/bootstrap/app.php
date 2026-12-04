@@ -34,6 +34,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'spelt.access'  => \App\Http\Middleware\EnsureSpeltAccess::class,
             // Valida o Bearer secret dos webhooks recebidos do Spelt.
             'spelt.webhook' => \App\Http\Middleware\VerifySpeltWebhookSecret::class,
+            // Só o Admin da conta (papel do membro no Spelt): o que configura a conta ou muda a assinatura.
+            'account.admin' => \App\Http\Middleware\EnsureAccountAdmin::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

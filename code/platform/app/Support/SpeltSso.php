@@ -20,6 +20,12 @@ class SpeltSso
     public const TOKEN_PARAM = 'spelt_token';
 
     /**
+     * Motivo da recusa no último exchange, quando a API explica (403: membro inativo na conta). Nos demais casos
+     * fica null e quem chama usa a mensagem de link inválido.
+     */
+    public ?string $refusal = null;
+
+    /**
      * Troca o spelt_token por um token de sessão do produto (via API). Retorna o token ou null.
      *
      * Usa a URL pública direto. Em dev, os containers resolvem o host público da API porque o
@@ -28,6 +34,7 @@ class SpeltSso
      */
     public function exchange(string $speltToken): ?string
     {
+        $this->refusal = null;
         $url = rtrim((string) config('services.api.url'), '/').'/api/spelt/sso';
 
         try {
@@ -36,6 +43,10 @@ class SpeltSso
             Log::error('[SpeltSso] Falha de transporte no exchange do SSO', ['error' => $e->getMessage()]);
 
             return null;
+        }
+
+        if ($response->status() === 403) {
+            $this->refusal = $response->json('message');
         }
 
         return $response->successful() ? $response->json('data.token') : null;

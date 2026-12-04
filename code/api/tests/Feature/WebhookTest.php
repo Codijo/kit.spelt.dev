@@ -92,7 +92,8 @@ it('customer.created cria a conta a partir do CustomerDTO (id/name/email)', func
     $account = Account::where('spelt_tenant_id', $tenant)->first();
     expect($account)->not->toBeNull()
         ->and($account->name)->toBe('ACME')
-        ->and($account->users()->where('email', 'dono@acme.test')->exists())->toBeTrue();
+        // O e-mail é o da conta, não o de uma pessoa: usuário nasce do membro (MemberTest).
+        ->and($account->users()->exists())->toBeFalse();
 });
 
 it('customer.updated aplica o nome novo na conta', function () {

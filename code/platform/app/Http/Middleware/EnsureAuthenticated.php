@@ -49,7 +49,7 @@ class EnsureAuthenticated
         if (! $apiToken) {
             // Sem sessão prévia → login; com sessão, segue com ela e só limpa a URL.
             if (! $request->cookie(TokenCookie::NAME)) {
-                return redirect()->route('landing')->withErrors(['sso' => 'Link de acesso inválido ou expirado.']);
+                return redirect()->route('landing')->withErrors(['sso' => $this->sso->refusal ?? 'Link de acesso inválido ou expirado.']);
             }
 
             return redirect($this->urlWithoutToken($request));
