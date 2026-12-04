@@ -18,6 +18,17 @@ return [
         // TTL (dias) do token de sessão emitido após o SSO. Aqui (config), não no model —
         // env() fora de config/ quebra com config:cache.
         'session_ttl_days' => (int) env('SPELT_SESSION_TTL_DAYS', 30),
+
+        // Notificações do produto (ProductNotifier): o aviso ao cliente por e-mail e sino,
+        // disparado pelo Spelt. Contrato: docs/technical/spelt-product-notifications.md.
+        //
+        // Desligada por padrão em todo ambiente: o banco de DEV costuma ser cópia de produção,
+        // e um fato detectado lá avisaria o cliente real. Em DEV, ligue só com a chave de teste
+        // (`splt_test_`), que devolve o `preview` e não entrega. Quem lê a flag é só o job, no
+        // worker; o fato é gravado do mesmo jeito com a emissão desligada.
+        'notifications' => [
+            'enabled' => (bool) env('SPELT_NOTIFICATIONS_ENABLED', false),
+        ],
     ],
 
     /*

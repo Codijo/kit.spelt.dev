@@ -220,6 +220,7 @@ return [
             'queue' => array_values(array_unique([
                 'default',
                 env('QUEUE_WEBHOOK', 'default'),
+                env('QUEUE_SPELT_NOTIFICATION', 'default'), // ProductNotificationJob
             ])),
             'balance' => 'auto',
             'autoScalingStrategy' => 'time',

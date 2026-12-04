@@ -1,6 +1,6 @@
 # Enviar notificações do produto pelo Spelt, com idempotência pelo fato
 
-> **Data:** 2026-12-04 · **Status:** aberta · **Escopo:** `code/api` (`SpeltClient`, service, job, tabela)
+> **Data:** 2026-12-04 · **Status:** concluída em 2026-12-04 · **Escopo:** `code/api` (`SpeltClient`, service, job, tabela)
 
 ## Contexto
 
@@ -23,6 +23,20 @@ chave derivada do fato, `ProductNotifier`, job com 6 tentativas e backoff, flag
 
 - O mesmo fato notificado duas vezes gera um envio só.
 - Falha transitória é repetida; 4xx de validação não é.
+
+## Entregue
+
+- `SpeltClient::sendNotification()`: null na falha, com `code` e `retry_after` no `lastError()`. Sem `retry()`.
+- Tabela `spelt_product_notifications` (migration em `database/migrations/Spelt/`), `Models\Spelt\ProductNotification`
+  e `ProductNotificationStatus`. Sai na eliminação de dados da conta (`AccountPurgeService::plan()`).
+- `Services\Spelt\ProductNotifier` (`notify()`, `deliver()`, `giveUp()`, `keyFor()`) e
+  `Jobs\Spelt\ProductNotificationJob` (6 tentativas, backoff, `Retry-After`), na fila `QUEUE_SPELT_NOTIFICATION`.
+- Ponto de extensão: `Enums\Type\Spelt\ProductNotificationEvent`, com um `case` de exemplo. Os avisos da iPORTO não
+  vieram.
+- `SPELT_NOTIFICATIONS_ENABLED` (padrão `false`) em `config/services.php` e no `.env.example`.
+- Contrato em `docs/technical/spelt-product-notifications.md` e seção no `code/api/CLAUDE.md`.
+- Aceite: `tests/Feature/ProductNotificationTest.php`, 34 casos.
+- Falta rodar a migration em cada ambiente (`php artisan migrate`).
 
 ---
 💻 · M · sem dependências · ref: iPORTO `3b65cd37`

@@ -22,6 +22,9 @@ use Illuminate\Support\Facades\DB;
  *
  * Sai tudo o que o cliente criou ou usou: exportações (linha e arquivo), log de IA, usuários,
  * tokens e as tabelas do produto (productPlan()). Se ele voltar, é como se nunca tivesse sido cliente.
+ * Saem também os avisos enviados pelo Spelt (`spelt_product_notifications`): o que foi dito ao
+ * cliente é dado de uso. A chave de idempotência continua valendo no Spelt, então um fato antigo
+ * detectado de novo devolve o disparo de antes e não reenvia o e-mail.
  *
  * Fica:
  *  - a `Account`, que é o vínculo com o Spelt: voltar com um plano novo reativa a mesma conta;
@@ -213,6 +216,7 @@ class AccountPurgeService
                 ->whereIn('tokenable_id', $ids('core_account_users')),
             'exports' => $byAccount('exports'),
             ...$this->productPlan($account, $byAccount, $ids),
+            'spelt_product_notifications' => $byAccount('spelt_product_notifications'),
             'ai_usage_logs' => $byAccount('ai_usage_logs'),
             'core_account_users' => $byAccount('core_account_users'),
         ];
