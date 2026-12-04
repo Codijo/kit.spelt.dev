@@ -91,7 +91,8 @@ Aqui essa regra já está escrita — e o que fica fora do seu código é operad
 | **Cliente da API** | `SpeltClient` | Chamadas servidor-a-servidor já autenticadas. |
 | **Volta ao portal** | `Spelt\PortalController` | O usuário vai ver fatura e trocar de plano no portal do Spelt, com a sua marca, e volta. |
 | **Provisionamento** | `ProductProvisioner` | O ponto onde *o seu produto* entra: o que criar quando alguém assina, o que desligar quando cancela. É o hook que você implementa. |
-| **Desenvolver sem conta** | `dev:token` · `dev:spelt-catalog` | Conta, assinatura e login funcionando na sua máquina, sem cadastro em lugar nenhum. |
+| **Desenvolver sem conta** | `dev:token` | Conta, assinatura e login funcionando na sua máquina, sem cadastro em lugar nenhum. |
+| **Catálogo de planos** | `spelt:catalog:sync` · `config/spelt-catalog.php` | Categoria, créditos, features e planos criados no Spelt a partir de um arquivo, em DEV e em produção. Rodar de novo não duplica nem desfaz o que você editou na tela do Spelt. |
 
 ### Operado pelo Spelt, fora do seu código
 
@@ -453,7 +454,7 @@ O ambiente no ar é o começo. O passo seguinte é desenhar o que você vai faze
 2. Descreva o produto: o que ele faz, o que cobra, o que limita.
 3. **É aí que aparecem as necessidades reais** — quais planos, quais créditos,
    quais features. E é aí que você cria a conta no Spelt e configura o catálogo
-   (`php artisan dev:spelt-catalog`).
+   (`php artisan spelt:catalog:sync --dry-run` e, conferido o relatório, sem o `--dry-run`).
 
 Até esse ponto, nada de credencial externa é necessário.
 
