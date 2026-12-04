@@ -1,6 +1,6 @@
 # Eliminar os dados da conta depois do cancelamento
 
-> **Data:** 2026-12-04 · **Status:** aberta, decidida · **Escopo:** `code/api`
+> **Data:** 2026-12-04 · **Status:** concluída em 2026-12-04 · **Escopo:** `code/api`
 > **Vizinhos:** `SubscriptionSync::trackCancellation()` (entregue em 2026-12-04: grava `cancelled_at`)
 
 ## Contexto
@@ -30,3 +30,10 @@ Prazo padrão de 90 dias, configurável por env. Cada produto ajusta para bater 
 
 ---
 💻 · M–G · sem dependências · ref: Fábrica de Lead `574299b`
+
+## Entregue
+
+- `AccountPurgeService`, `PurgeAccountJob`, `account:purge-cancelled` (diário, 04:10) e `core_accounts.purged_at`.
+- Prazo em `config/account.php` (`ACCOUNT_PURGE_RETENTION_DAYS`, 90; zero desliga).
+- Ponto de extensão: `AccountPurgeService::productPlan()`. O teste de schema cobra toda tabela com `account_id`.
+- Fica para quem sobe o ambiente: `php artisan migrate` (coluna `purged_at`).

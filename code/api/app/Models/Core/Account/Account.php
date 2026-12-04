@@ -37,6 +37,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
  * @property string $name
  * @property AccountStatus $status
  * @property ProvisioningStatus $provisioning_status
+ * @property \Carbon\Carbon|null $purged_at  dados de uso eliminados (AccountPurgeService); a conta fica
  * @property \Carbon\Carbon $created_at
  * @property \Carbon\Carbon $updated_at
  * @property \Carbon\Carbon|null $deleted_at
@@ -60,6 +61,7 @@ class Account extends Model
         // === Status ===
         'status',               // AccountStatus (espelha o Tenant no Spelt)
         'provisioning_status',  // ProvisioningStatus (infra do produto)
+        'purged_at',            // dados de uso eliminados depois do cancelamento (AccountPurgeService)
     ];
 
     protected function casts(): array
@@ -67,6 +69,7 @@ class Account extends Model
         return [
             'status' => AccountStatus::class,
             'provisioning_status' => ProvisioningStatus::class,
+            'purged_at' => 'datetime',
         ];
     }
 

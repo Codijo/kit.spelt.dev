@@ -348,6 +348,21 @@ Coolify apaga o `X-Forwarded-For` que o Cloudflare montou; sem tratamento, `$req
   toda segunda em produção.
 - ⚠️ Seguro porque a porta 80 do container não é publicada. "Ports Mapping" no Coolify para a API passa por aqui.
 
+## Eliminação de dados depois do cancelamento (LGPD)
+
+`account:purge-cancelled` roda todo dia e enfileira um `PurgeAccountJob` por conta cancelada há mais que o prazo
+(`ACCOUNT_PURGE_RETENTION_DAYS`, 90 por padrão; zero desliga). O prazo conta do `billing_subscriptions.cancelled_at`
+e tem de bater com os Termos do produto.
+
+- **Sai** (`Services\Core\Account\AccountPurgeService`): tokens, exportações (linha e arquivo), log de IA, usuários
+  e as tabelas do produto. **Fica:** a `Account` (com `purged_at`), o espelho da assinatura, o ledger (zerado por
+  uma linha de fechamento) e os registros de acesso, que saem pelo `model:prune`.
+- **Tabela nova do produto com `account_id`** entra no `productPlan()` do serviço (filho antes do pai) ou no
+  `KEPT_TABLES`. Um teste lê o schema e falha enquanto ela não estiver num dos dois.
+- Conta com consumo de crédito ainda não enviado ao Spelt espera o `spelt:credit:flush`. Quem volta, usa e
+  cancela de novo abre um prazo novo.
+- Conferir antes: `php artisan account:purge-cancelled --dry-run`.
+
 ## Exportação — a máquina está pronta, faltam os tipos
 
 Exportar é assíncrono: o pedido vira uma LINHA em `exports`, o job gera o arquivo, e a tela

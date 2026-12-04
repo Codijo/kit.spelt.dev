@@ -20,6 +20,10 @@ Schedule::command('export:purge')->dailyAt('03:20');
 // varre app/Models atrás de qualquer Prunable, e um model novo entraria na limpeza sem ninguém decidir.
 Schedule::command('model:prune', ['--model' => [WebhookEvent::class, AccessLog::class]])->dailyAt('03:40');
 
+// Dados de uso das contas canceladas há mais tempo que o prazo de retenção (AccountPurgeService,
+// `ACCOUNT_PURGE_RETENTION_DAYS`). Um job por conta; o comando só escolhe quem está no prazo.
+Schedule::command('account:purge-cancelled')->dailyAt('04:10');
+
 // Drift das faixas do Cloudflare (config/trustedproxy.php). Faixa nova publicada lá fora não dá erro:
 // quem entrar por ela passa a ser registrado com o IP da borda. O `--upstream` compara com a lista
 // publicada e sai com 1 quando divergir; o `onFailure` vira exceção reportada, senão ficaria só no log.
