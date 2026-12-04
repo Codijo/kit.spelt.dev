@@ -21,11 +21,11 @@ Roda **exclusivamente em Docker**. **Nunca execute na máquina hospedeira** `com
 `artisan`, `npm`, `php` — só **dentro do container**.
 
 **Container de DEV** (existe só em desenvolvimento, **nunca em produção**):
-- Container: `spelt-php-api-kit` · contexto Docker: `vm-docker-code`
+- Container: `kit-php-api` · contexto Docker: `vm-docker-code`
 - Caminho da app no container: `/var/www/html/api.spelt.dev`
 - Padrão de execução (agente tem acesso a este container de teste):
   ```bash
-  docker --context vm-docker-code exec -w /var/www/html/api.spelt.dev spelt-php-api-kit <cmd>
+  docker --context vm-docker-code exec -w /var/www/html/api.spelt.dev kit-php-api <cmd>
   # ex.: ... php artisan migrate   |   ... php artisan test
   ```
 - **A suíte roda no MySQL**, nunca no SQLite: `tests/bootstrap.php` deriva o banco de teste do `DB_DATABASE` do
@@ -223,7 +223,7 @@ Supervisor, para o container `console` do deploy:
 - **`.supervisord/Horizon.conf`** — programa do Supervisor que roda `php artisan horizon`.
   O `supervisord.conf` do deploy tem `[include] files = <app>/.supervisord/*.conf`, então
   todo `*.conf` daqui é carregado. ⚠️ O caminho dentro do `Horizon.conf` é específico do
-  projeto — troque `api.spelt.kit` pelo diretório do seu app (mesmo find/replace do nome).
+  projeto — troque `api.spelt.dev` pelo diretório do seu app (mesmo find/replace do nome).
 - **`config/horizon.php`** — `defaults.supervisor-1.queue` lista as filas observadas.
   **Some cada fila nova aqui** (senão o job é enfileirado mas nunca consumido). Já inclui
   `default` + `env('QUEUE_WEBHOOK')`.
@@ -391,4 +391,4 @@ e a tela de Exportações já funcionam. Na Platform, o botão é
   command `spelt:reconcile` (hourly). **18 testes Pest verdes.**
 - ⬜ **Próximo**: o **Platform** (front que consome esta API).
 
-Rodar a suíte: `docker --context vm-docker-code exec -e TEST_LANE=auto -w /var/www/html/api.spelt.dev spelt-php-api-kit php artisan test`
+Rodar a suíte: `docker --context vm-docker-code exec -e TEST_LANE=auto -w /var/www/html/api.spelt.dev kit-php-api php artisan test`

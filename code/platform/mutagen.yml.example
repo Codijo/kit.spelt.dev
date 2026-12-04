@@ -35,7 +35,7 @@ sync:
 
   spelt-platform-kit:
     alpha: "."
-    beta: "SEU_HOST_SSH:/home/SEU_USUARIO_NA_VM/Environment/Dev/Projects/spelt.com.br/deploy.spelt.com.br/code/starter-kit.spelt.com.br/code/platform/"
+    beta: "SEU_HOST_SSH:/home/SEU_USUARIO_NA_VM/CAMINHO/deploy.SEU_PROJETO/code/platform.SEU_PROJETO/"
     
     # 1. Permissões Globais (Modos de arquivo aplicam-se a ambos)
     permissions:

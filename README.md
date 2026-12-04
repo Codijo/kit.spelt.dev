@@ -255,7 +255,7 @@ gera erros que não apontam para a causa.
 
 ```bash
 git clone https://github.com/iporto/deploy.git "$PATH_DEPLOY_SCRIPTS"
-git clone https://github.com/Codijo/starter-kit.spelt.com.br.git "$PATH_KIT"
+git clone https://github.com/Codijo/kit.spelt.dev.git "$PATH_KIT"
 
 export PATH="$PATH_DEPLOY_SCRIPTS:$PATH"    # ponha no seu .bashrc/.zshrc
 ```

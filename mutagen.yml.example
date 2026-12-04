@@ -1,0 +1,48 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# MODELO — copie para mutagen.yml e ajuste. O mutagen.yml NÃO é versionado.
+#
+#     cp mutagen.yml.example mutagen.yml
+#
+# Sessão única do KIT: sincroniza o monorepo inteiro (code/api, code/platform,
+# code/www e docs) para a máquina onde o Docker roda. É o arquivo que o
+# `./deploy-mutagen` do deploy.spelt.dev procura em code/kit.spelt.dev/.
+#
+# Os mutagen.yml.example dentro de code/<app>/ são outra coisa: viajam com o app
+# quando o kit vira um produto, onde cada app é um repositório com a sua sessão.
+#
+# Ajuste: SEU_HOST_SSH (alias do ~/.ssh/config) e SEU_USUARIO_NA_VM.
+# Sincronizar com uma VM é OPCIONAL — com Docker local o ambiente sobe sem mutagen.
+# ─────────────────────────────────────────────────────────────────────────────
+sync:
+  defaults:
+    mode: "two-way-resolved"
+    ignore:
+      vcs: true
+      paths:
+        # Arquivos de sistema do Mac e logs
+        - ".DS_Store"
+        - "*.log"
+
+        # Dependências: instaladas no container, nunca sincronizadas
+        - "node_modules"
+        - "vendor"
+        - ".venv"
+
+        # Pastas de build geradas automaticamente
+        - "dist"
+        - "build"
+        - ".next"
+
+  kit-spelt-dev:
+    alpha: "."
+    beta: "SEU_HOST_SSH:/home/SEU_USUARIO_NA_VM/Environment/Dev/Projects/spelt.dev/deploy.spelt.dev/code/kit.spelt.dev/"
+
+    permissions:
+      defaultFileMode: 0644
+      defaultDirectoryMode: 0755
+
+    # Dono dos arquivos no lado remoto: o usuário que roda o Docker na VM
+    configurationBeta:
+      permissions:
+        defaultOwner: "SEU_USUARIO_NA_VM"
+        defaultGroup: "SEU_USUARIO_NA_VM"

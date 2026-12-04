@@ -1,4 +1,4 @@
-# === Repo do Starter Kit (Codijo/starter-kit.spelt.com.br) ===
+# === Repo do Starter Kit (Codijo/kit.spelt.dev) ===
 # Mono-repo: docs/ (spec + ideias) + code/api/ + code/platform/ + code/www/ (templates Laravel).
 
 # Dependências — regeneradas (composer install / npm ci)
