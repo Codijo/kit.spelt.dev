@@ -255,6 +255,7 @@ it('lista vazia do Spelt, com resposta, continua travando o acesso', function ()
 it('pós-pago com saldo negativo segue podendo consumir: vale o can_consume do Spelt', function () {
     Http::fake(['*/balance' => Http::response(['data' => [
         'net_available' => -120, 'total_available' => 0, 'total_debt' => 120, 'can_consume' => true,
+        'overage' => ['unit_price' => 0.05, 'block_size' => 1], 'credit_limit' => null,
     ]])]);
     $account = speltAccount();
 
@@ -285,6 +286,24 @@ it('sem resposta do Spelt, o can_consume cai no ledger local e não bloqueia que
     Http::fake(['*' => Http::response(['message' => 'fora'], 503)]);
     $account = speltAccount();
     app(CreditService::class)->grant($account, 10);
+
+    expect(app(CreditService::class)->canConsume($account))->toBeTrue();
+});
+
+it('pré-pago: quem já gastou o saldo no intervalo do envio não consome mais, mesmo com o Spelt dizendo que pode', function () {
+    Http::fake(['*/balance' => Http::response(['data' => ['net_available' => 5, 'can_consume' => true, 'overage' => null]])]);
+    $account = speltAccount();
+    consumeCredits($account, 8);
+
+    expect(app(CreditService::class)->canConsume($account))->toBeFalse();
+});
+
+it('pós-pago: o consumo pendente além do lote não trava, vai para a fatura', function () {
+    Http::fake(['*/balance' => Http::response(['data' => [
+        'net_available' => 5, 'can_consume' => true, 'overage' => ['unit_price' => 0.05, 'block_size' => 1], 'credit_limit' => 1000,
+    ]])]);
+    $account = speltAccount();
+    consumeCredits($account, 8);
 
     expect(app(CreditService::class)->canConsume($account))->toBeTrue();
 });

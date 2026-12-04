@@ -133,6 +133,7 @@ do produto pertence a uma Account; o isolamento é por `account_id`.
   - **Pode consumir?** `CreditService::canConsume()` = o `can_consume` do Spelt. **Não decida pelo sinal do
     saldo**: em plano com excedente pós-pago, saldo negativo é normal e vai para a fatura, até o `credit_limit`.
     O `balance()` é o número a mostrar; o `canConsume()` é a pergunta antes de uma operação que consome.
+    Trava local só no pré-pago: sem excedente no plano, o consumo ainda não enviado ao Spelt conta contra o saldo.
   - **Consumo:** o produto grava no `Models\Billing\CreditLedger` (`CreditService::consume`) e o
     `spelt:credit:flush` (a cada 5 min, `Services\Spelt\CreditUsageReporter`) envia ao
     `POST /api/partner/v1/customer/{id}/credit/{slug}/consume`. A `spelt_report_reference` é gravada antes do

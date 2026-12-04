@@ -1,6 +1,6 @@
 # Refletir os membros da conta do Spelt: um usuário por pessoa, com papel e revogação
 
-> **Data:** 2026-12-04 · **Status:** aberta, pede decisão · **Escopo:** `code/api` e `code/platform`
+> **Data:** 2026-12-04 · **Status:** aberta, decidida · **Escopo:** `code/api` e `code/platform`
 > **Vizinhos:** `docs/technical/starter-kit.md` §2, §6.2 e §20 (o que fica no Spelt)
 
 ## Contexto
@@ -17,11 +17,12 @@ A Fábrica de Lead resolveu em 2026-11-09 (`ddaa8af`, 33 arquivos): `MemberSync`
 papel (`UserRole`), middleware `account.admin`, e o `impersonation` gravado no token e no registro
 de acesso.
 
-## Decisão pendente
+## Decisão (2026-12-04)
 
-O spec do kit lista "Impersonation" entre o que fica no Spelt. O que a Fábrica fez não abre sessão
-de suporte: só registra a que o Spelt já abre. Confirmar se esse registro entra no kit, e ajustar o
-spec. O enum de papel e o `decidesSpend()` da Fábrica têm texto do produto e precisam ficar genéricos.
+Entra tudo: um usuário por pessoa, papel, revogação e o registro da sessão de suporte. O kit não abre
+sessão de suporte; só registra, no token e no registro de acesso, a que o Spelt já abre. O spec
+(§2, §6.2 e §20) passa a dizer isso. O enum de papel e o `decidesSpend()` da Fábrica têm texto do
+produto e entram genéricos.
 
 ## Escopo
 
@@ -35,4 +36,4 @@ spec. O enum de papel e o `decidesSpend()` da Fábrica têm texto do produto e p
 - Dois membros da mesma conta geram dois usuários e dois registros de acesso distintos.
 
 ---
-💻 · G · depende da decisão acima · ref: Fábrica de Lead `ddaa8af`
+💻 · G · sem dependências · ref: Fábrica de Lead `ddaa8af`

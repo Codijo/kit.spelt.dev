@@ -113,11 +113,12 @@ class CreditService
      *
      * Quem responde é o `can_consume` do Spelt, e não o sinal do saldo: em plano com preço de excedente
      * (pós-pago), consumir além do lote é normal e vai para a fatura, até o teto `credit_limit`. Decidir por
-     * `balance() <= 0` cortaria um cliente que deveria ser faturado (achado na iPORTO, 2026-11-30). Recalcular a
-     * regra aqui seria a segunda cópia dela.
+     * `balance() <= 0` cortaria um cliente que deveria ser faturado (achado na iPORTO, 2026-11-30).
      *
-     * Usa a leitura do Spelt em cache, sem descontar o `pendingUsage()`: o limiar não oscila em minutos, e o
-     * consumo pendente chega lá no envio seguinte (até 5 minutos). O NÚMERO a mostrar continua sendo o balance().
+     * Uma trava local, só no pré-pago (decisão de 2026-12-04): o `can_consume` vem da leitura em cache e não
+     * enxerga o consumo que ainda não foi enviado ao Spelt (até 5 minutos). Sem excedente no plano, quem já gastou
+     * o saldo nesse intervalo não consome mais, mesmo com o Spelt ainda dizendo que pode. No pós-pago não há
+     * trava: o que passar do lote é faturado, e o teto é do Spelt.
      *
      * Sem resposta do Spelt (fora do ar, conta sem vínculo), vale o ledger local, como no balance(): bloquear a
      * entrega por uma indisponibilidade nossa seria pior.
@@ -126,9 +127,15 @@ class CreditService
     {
         $spelt = $this->speltBalance($account);
 
-        return $spelt === null
-            ? $this->ledgerBalance($account) >= 0
-            : $spelt['can_consume'];
+        if ($spelt === null) {
+            return $this->ledgerBalance($account) >= 0;
+        }
+
+        if (! $spelt['can_consume'] || $spelt['has_overage']) {
+            return $spelt['can_consume'];
+        }
+
+        return $spelt['net_available'] - $this->pendingUsage($account) >= 0;
     }
 
     /** Saldo pelo ledger local: SUM(amount). Reserva do balance() e base da conferência. */
@@ -157,7 +164,7 @@ class CreditService
      * `null` quer dizer "não deu para saber" (sem vínculo, sem tipo de crédito configurado,
      * Spelt fora do ar), nunca zero.
      *
-     * @return array{net_available: int, total_available: int, total_debt: int, can_consume: bool, batches: array}|null
+     * @return array{net_available: int, total_available: int, total_debt: int, can_consume: bool, has_overage: bool, batches: array}|null
      */
     public function speltBalance(Account $account, bool $fresh = false): ?array
     {
@@ -189,6 +196,8 @@ class CreditService
             // Sem o campo, ou com um valor que não é booleano, vale a régua do próprio Spelt para quem não tem
             // excedente. Converter com `(bool)` faria um `null` bloquear e um `"false"` liberar.
             'can_consume' => is_bool($data['can_consume'] ?? null) ? $data['can_consume'] : $net >= 0,
+            // Pós-pago: o grant de referência tem preço de excedente, e o que passa do lote vai para a fatura.
+            'has_overage' => is_array($data['overage'] ?? null),
             'total_available' => (int) ($data['total_available'] ?? 0),
             'total_debt' => (int) ($data['total_debt'] ?? 0),
             'batches' => is_array($data['batches'] ?? null) ? $data['batches'] : [],

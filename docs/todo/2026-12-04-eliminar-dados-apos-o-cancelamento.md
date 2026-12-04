@@ -1,6 +1,6 @@
 # Eliminar os dados da conta depois do cancelamento
 
-> **Data:** 2026-12-04 · **Status:** aberta, pede decisão · **Escopo:** `code/api`
+> **Data:** 2026-12-04 · **Status:** aberta, decidida · **Escopo:** `code/api`
 > **Vizinhos:** `SubscriptionSync::trackCancellation()` (entregue em 2026-12-04: grava `cancelled_at`)
 
 ## Contexto
@@ -13,10 +13,9 @@ A Fábrica de Lead tem o desenho (`574299b`): `AccountPurgeService` com a lista 
 `PurgeAccountJob`, comando `account:purge-cancelled` agendado, coluna `purged_at` e um teste que lê
 o schema e cobra cada tabela com `account_id`.
 
-## Decisão pendente
+## Decisão (2026-12-04)
 
-O prazo. Na Fábrica são 90 dias, promessa dos Termos dela. No kit o prazo precisa ser configurável
-e o padrão precisa de uma decisão.
+Prazo padrão de 90 dias, configurável por env. Cada produto ajusta para bater com os próprios Termos.
 
 ## Escopo
 
@@ -30,4 +29,4 @@ e o padrão precisa de uma decisão.
 - Conta reativada antes do prazo não é tocada.
 
 ---
-💻 · M–G · depende da decisão acima · ref: Fábrica de Lead `574299b`
+💻 · M–G · sem dependências · ref: Fábrica de Lead `574299b`

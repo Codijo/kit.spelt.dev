@@ -1,6 +1,6 @@
 # Usar o `can_consume` do Spelt no Platform e no `/me`
 
-> **Data:** 2026-12-04 · **Status:** aberta · **Escopo:** `code/api` (`/me`), `code/platform` (`stores/me.js`)
+> **Data:** 2026-12-04 · **Status:** aberta (regra decidida, API entregue) · **Escopo:** `code/api` (`/me`), `code/platform` (`stores/me.js`)
 > **Vizinhos:** `CreditService::canConsume()` (entregue em 2026-12-04)
 
 ## Contexto
@@ -17,11 +17,10 @@ A API do kit já expõe `CreditService::canConsume()`. O Platform ainda decide s
 
 - Expor `can_consume` no `/me`.
 - `nudge()` do Platform passa a usar `can_consume`; o número exibido continua sendo o saldo.
-- **Decisão pendente:** como `can_consume` convive com o consumo pendente. O `balance()` do kit
-  desconta o `pendingUsage()`; o `canConsume()` usa a leitura do Spelt em cache, sem descontar
-  (até 5 minutos de atraso). No pré-pago isso permite passar do saldo dentro dessa janela. A iPORTO
-  aceitou o atraso. Opções: aceitar igual, ou recusar localmente quando
-  `net_available - pendingUsage() < 0` e o Spelt não informa excedente.
+- **Decidido em 2026-12-04:** `can_consume` do Spelt com trava local só no pré-pago. Sem excedente no
+  plano, a conta não consome quando `net_available - pendingUsage()` fica negativo, mesmo com o Spelt
+  ainda dizendo que pode (ele não enxerga o consumo pendente por até 5 minutos). No pós-pago vale só
+  o Spelt. Já está em `CreditService::canConsume()`; falta o `/me` e o Platform.
 
 ## Aceite
 
@@ -29,4 +28,4 @@ A API do kit já expõe `CreditService::canConsume()`. O Platform ainda decide s
 - Conta com `can_consume = false` vê o aviso e a ação de consumo fica desabilitada com o motivo.
 
 ---
-💻 · M · depende da decisão acima · ref: iPORTO `27e21e27`
+💻 · P · sem dependências · ref: iPORTO `27e21e27`
