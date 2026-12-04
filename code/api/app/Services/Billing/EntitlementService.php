@@ -8,12 +8,21 @@ use App\Services\Spelt\SpeltClient;
 /**
  * Re-hidrata o snapshot de entitlements (features do plano) a partir do Spelt.
  * Fonte da verdade dos limites é o Spelt (PlanFeature/PlanMetric). Spec §9.
+ *
+ * O limite efetivo de uma conta é o do plano, sobreposto pelo que o Seller customizou para aquela assinatura
+ * ("Features & Limites" da assinatura no Spelt, `source = subscription_override`). A assinatura chega com esse
+ * valor em `features[] {slug, name, value, source}`, tanto no webhook `seller.subscription.*` quanto no
+ * `GET /customer/{id}/subscription` do reconcile; até 2026-11-11 o snapshot lia só o plano e um teto customizado
+ * nunca valia aqui.
  */
 class EntitlementService
 {
     public function __construct(private readonly SpeltClient $spelt) {}
 
-    /** Busca o plano no Spelt e persiste o snapshot em `subscription.entitlements`. */
+    /**
+     * Busca o plano no Spelt, sobrepõe os limites customizados da assinatura (`raw.features`) e persiste o snapshot
+     * em `subscription.entitlements`.
+     */
     public function refresh(Subscription $subscription): array
     {
         if (! $subscription->plan_id) {
@@ -22,6 +31,9 @@ class EntitlementService
 
         $plan = $this->spelt->getPlan($subscription->plan_id);
         $entitlements = $plan ? $this->extract($plan) : ($subscription->entitlements ?? []);
+
+        // A lista da assinatura traz só o que foi customizado; o que o Seller desfez some dela e volta ao plano.
+        $entitlements = array_replace($entitlements, $this->extract(['features' => $subscription->raw['features'] ?? []]));
 
         // O SubscriptionDTO do webhook traz `plan_id`, mas NÃO traz nome nem slug do plano.
         // Como já buscamos o plano inteiro aqui para extrair as features, aproveitamos a mesma

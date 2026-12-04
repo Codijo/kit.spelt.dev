@@ -109,7 +109,10 @@ do produto pertence a uma Account; o isolamento é por `account_id`.
 - **Webhook receiver** — `POST /api/spelt/webhook`, valida o Bearer secret, idempotente
   por `spelt_event_id` (`Models\Spelt\WebhookEvent`), enfileira. *(Bloco 2)*
 - **`Models\Billing\Subscription`** — espelho do estado de billing + snapshot de
-  **entitlements** (`entitlement()`, `allows()`, `withinLimit()` na `Account`). Spec §9.
+  **entitlements** (`entitlement()`, `allows()`, `withinLimit()` na `Account`). Spec §9. O snapshot é o plano
+  sobreposto pelo que o Seller customizou para a assinatura ("Features & Limites" no Spelt: `features[]` com
+  `source = subscription_override` no webhook e no `GET /customer/{id}/subscription`), `EntitlementService::refresh()`.
+  Corrigido em 2026-11-11: até então só o plano valia (`SubscriptionOverridesTest`).
 - **Crédito — o saldo é do Spelt** (módulo de Créditos). Spec §8.6.
   - **Saldo:** `CreditService::balance()` = `net_available` do Spelt (Partner API, cache de 5 min) menos o consumo
     ainda não enviado. Sem resposta do Spelt (fora do ar, conta do `dev:token`), cai no ledger local.

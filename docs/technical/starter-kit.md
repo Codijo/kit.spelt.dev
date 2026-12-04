@@ -343,6 +343,7 @@ Schema::create('spelt_credit_ledger', function (Blueprint $t) {
 
 - **Leitura:** `SpeltClient::getPlan($planId)` (`GET /plan/{id}` já retorna features). Chamado no bootstrap e a cada `subscription.upgraded/downgraded`.
 - **Snapshot:** as features resolvidas são gravadas em `account_subscription.entitlements` (JSON) — leitura O(1) no request, sem chamar o Spelt a cada checagem. `spelt:reconcile` re-hidrata para curar drift.
+- **Limite customizado por assinatura (2026-11-11):** o Seller pode customizar um teto para um cliente ("Features & Limites" da assinatura no Spelt). A assinatura chega com o valor efetivo em `features[] {slug, name, value, source: subscription_override}`, tanto no webhook `seller.subscription.*` quanto no `GET /customer/{id}/subscription`; só o que foi customizado vem na lista. `EntitlementService::refresh()` sobrepõe essa lista ao plano, e o que o Seller desfaz volta ao valor do plano. Antes disso o snapshot lia só o plano e o teto customizado nunca valia no produto.
 - **Shape esperado:**
   ```json
   { "whatsapp_numbers": 5, "monthly_messages": 10000, "custom_domain": true, "retention_days": 30 }
