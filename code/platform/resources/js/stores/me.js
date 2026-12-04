@@ -15,6 +15,10 @@ export default () => ({
   subscription: null,
   entitlements: {},
   creditBalance: 0,
+  // Quem diz se a conta pode consumir é a API (`can_consume`), não o sinal do saldo: em plano com
+  // excedente o saldo fica negativo e o consumo segue, indo para a fatura.
+  canConsume: true,
+  creditOverage: false,
   hasAccess: false,
 
   async load() {
@@ -27,6 +31,8 @@ export default () => ({
       this.subscription = d.subscription;
       this.entitlements = d.entitlements || {};
       this.creditBalance = d.credit_balance ?? 0;
+      this.canConsume = d.can_consume ?? this.creditBalance > 0;
+      this.creditOverage = !!d.credit_overage;
       this.hasAccess = !!d.has_access;
       this.loaded = true;
     } catch (e) {
@@ -96,6 +102,11 @@ export default () => ({
       return { key: 'trial', tone: 'accent', action: 'subscription', cta: 'Assinar agora',
         text: `Gostou${plan ? ` do ${plan}` : ''}? Assine agora e garanta acesso contínuo — seu teste acaba em ${d} dias.` };
     }
+    if (!this.canConsume) {
+      return { key: 'no_credits', tone: 'warning', text: this.consumeBlockReason(), cta: 'Comprar créditos', action: 'credits' };
+    }
+    // Plano com excedente: saldo baixo, zerado ou negativo é uso normal, vai para a fatura.
+    if (this.creditOverage) return null;
     if (this.creditBalance <= 0) {
       return { key: 'no_credits', tone: 'warning', text: 'Seus créditos acabaram.', cta: 'Comprar créditos', action: 'credits' };
     }
@@ -104,6 +115,15 @@ export default () => ({
       return { key: 'low_credits', tone: 'warning', text: `Você tem ${n} crédito${n === 1 ? '' : 's'} restante${n === 1 ? '' : 's'}.`, cta: 'Comprar créditos', action: 'credits' };
     }
     return null;
+  },
+
+  /**
+   * Motivo de uma ação que consome crédito estar desabilitada, ou null quando ela pode rodar.
+   * Uso na tela: `:disabled="!!$store.me.consumeBlockReason()"` e o texto como dica do botão.
+   */
+  consumeBlockReason() {
+    if (!this.loaded || this.canConsume) return null;
+    return this.creditOverage ? 'Sua conta atingiu o limite de consumo.' : 'Seus créditos acabaram.';
   },
 
   /** Entitlements como lista [ [chave, valor], ... ] para o front. */

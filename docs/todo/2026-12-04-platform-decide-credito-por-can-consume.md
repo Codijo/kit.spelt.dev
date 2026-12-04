@@ -1,6 +1,6 @@
 # Usar o `can_consume` do Spelt no Platform e no `/me`
 
-> **Data:** 2026-12-04 · **Status:** aberta (regra decidida, API entregue) · **Escopo:** `code/api` (`/me`), `code/platform` (`stores/me.js`)
+> **Data:** 2026-12-04 · **Status:** concluída em 2026-12-04 · **Escopo:** `code/api` (`/me`), `code/platform` (`stores/me.js`)
 > **Vizinhos:** `CreditService::canConsume()` (entregue em 2026-12-04)
 
 ## Contexto
@@ -29,3 +29,11 @@ A API do kit já expõe `CreditService::canConsume()`. O Platform ainda decide s
 
 ---
 💻 · P · sem dependências · ref: iPORTO `27e21e27`
+
+## Entregue
+
+- `/me` devolve `can_consume` e `credit_overage` (o plano tem excedente).
+- `stores/me.js`: `nudge()` avisa de créditos esgotados só quando `can_consume` é falso ou, no pré-pago,
+  quando o saldo zerou. Em plano com excedente, saldo baixo ou negativo não gera aviso.
+- `consumeBlockReason()` dá o motivo para a tela desabilitar a ação que consome. O kit não tem ação de
+  consumo própria; cada produto liga a sua.
