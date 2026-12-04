@@ -46,10 +46,33 @@ class SpeltClient
         return $result['data'] ?? $result; // aceita paginador {data:[...]} ou lista direta
     }
 
+    /**
+     * Membros da conta do customer, com papel efetivo e situação (o `CustomerUserDTO`) — a fonte do
+     * spelt:members:reconcile. Junta as páginas; `null` se alguma falhar (o reconcile não desativa ninguém às cegas).
+     */
+    public function getCustomerUsers(string $customerId): ?array
+    {
+        $members = [];
+        $page = 1;
+
+        do {
+            $result = $this->get("customer/{$customerId}/user", ['per_page' => 100, 'page' => $page]);
+
+            if ($result === null) {
+                return null;
+            }
+
+            array_push($members, ...($result['data'] ?? []));
+            $last = (int) ($result['last_page'] ?? 1);
+        } while ($page++ < $last);
+
+        return $members;
+    }
+
     /** Lotes de crédito ATIVOS de um customer — usado pelo reconcile para curar grant perdido. */
     public function getCustomerCredits(string $customerId): ?array
     {
-        $result = $this->get("credit?customer_id={$customerId}&status=active&per_page=100");
+        $result = $this->get('credit', ['customer_id' => $customerId, 'status' => 'active', 'per_page' => 100]);
 
         if ($result === null) {
             return null;
@@ -133,6 +156,95 @@ class SpeltClient
         return $this->post("customer/{$customerId}/auth-token", []);
     }
 
+    /**
+     * Dispara uma notificação do produto ao cliente (e-mail e sino, pelo Spelt).
+     *
+     * A `Idempotency-Key` identifica o FATO, não a tentativa: no Spelt ela não expira, e a mesma
+     * chave devolve o mesmo disparo para sempre. Por isso vem de quem chama; uma chave aleatória
+     * por tentativa faria de cada retry um segundo e-mail ao cliente. `200` com
+     * `Idempotency-Replayed` é sucesso: é o disparo anterior, retomado se estava incompleto.
+     *
+     * Na falha devolve null, e o lastError() traz, além de `status` e `body`, o `code` do corpo
+     * (`notification_inactive`, `customer_not_found`…) e o `retry_after` do header, em segundos.
+     * Sem os dois, quem repete não separa "o aviso foi desligado no Spelt" de "o Spelt está fora
+     * do ar". 2xx sem o disparo no corpo (borda, proxy) é falha com `code` INVALID_RESPONSE.
+     *
+     * Sem `retry()` aqui: quem repete é o job (ProductNotifier), que sabe que resposta 4xx de
+     * validação não se repete. Contrato: docs/technical/spelt-product-notifications.md.
+     *
+     * @param  array<string, scalar|null>  $data  só as chaves declaradas na notificação, no App do Spelt
+     * @param  list<string>|null  $channels  subconjunto de `email` e `in_app`; null = os canais ativos
+     * @return array{id: string, channels?: list<array<string, mixed>>}|null
+     */
+    public function sendNotification(string $event, string $customerId, array $data, string $idempotencyKey, ?array $channels = null): ?array
+    {
+        $path = 'notification';
+
+        $body = array_filter([
+            'event' => $event,
+            'customer_id' => $customerId,
+            'data' => $data,
+            'channels' => $channels,
+        ], fn ($value) => $value !== null && $value !== []);
+
+        try {
+            $response = $this->http()
+                ->withHeaders(['Idempotency-Key' => $idempotencyKey])
+                ->post($this->externalUrl($path), $body);
+        } catch (\Throwable $e) {
+            return $this->unreachable('POST', $path, $e);
+        }
+
+        $sent = $this->unwrap($response, 'POST', $path);
+
+        if ($response->successful()) {
+            if (is_array($sent) && filled($sent['id'] ?? null)) {
+                return $sent;
+            }
+
+            $this->lastError = [
+                'status' => $response->status(),
+                'body' => $response->json() ?? $response->body(),
+                'code' => self::INVALID_RESPONSE,
+                'retry_after' => null,
+            ];
+
+            Log::warning('[Spelt] Resposta 2xx sem o disparo no corpo', ['path' => $path, 'status' => $response->status()]);
+
+            return null;
+        }
+
+        $code = $response->json('code');
+
+        $this->lastError = ($this->lastError ?? []) + [
+            'code' => is_string($code) ? $code : null,
+            'retry_after' => $this->retryAfterOf($response),
+        ];
+
+        return null;
+    }
+
+    /** `code` do lastError() quando o Spelt responde 2xx sem o corpo esperado: erro de protocolo, que se repete. */
+    public const INVALID_RESPONSE = 'invalid_response';
+
+    /** `Retry-After` em segundos; o header pode vir como número ou como data HTTP. */
+    protected function retryAfterOf($response): ?int
+    {
+        $header = trim((string) $response->header('Retry-After'));
+
+        if ($header === '') {
+            return null;
+        }
+
+        if (ctype_digit($header)) {
+            return (int) $header;
+        }
+
+        $until = strtotime($header);
+
+        return $until === false ? null : max(0, $until - time());
+    }
+
     // ── Operações de provisionamento (usadas por dev:spelt-purchase e provisioning real) ──
 
     /** Lista os planos do Seller (retorna a lista, não o paginador). */
@@ -186,6 +298,71 @@ class SpeltClient
         ]));
     }
 
+    // ── Catálogo (usadas por spelt:catalog:sync) ──
+
+    /**
+     * Lista TODOS os itens de um recurso paginado do catálogo (`plan`, `plan-feature`,
+     * `plan-category`, `credit-type`). Percorre as páginas: ler só a primeira (20 por padrão)
+     * faria o sync não achar um slug existente e criar duplicata.
+     */
+    public function listCatalog(string $resource, array $query = []): ?array
+    {
+        $items = [];
+        $page = 1;
+
+        do {
+            $paginator = $this->get($resource, $query + ['per_page' => 100, 'page' => $page]);
+            if ($paginator === null) {
+                return null;
+            }
+
+            array_push($items, ...($paginator['data'] ?? []));
+        } while ($page++ < (int) ($paginator['last_page'] ?? 1));
+
+        return $items;
+    }
+
+    public function createCatalogItem(string $resource, array $data): ?array
+    {
+        return $this->post($resource, $data);
+    }
+
+    /** Atualização parcial: só os campos enviados mudam. */
+    public function updateCatalogItem(string $resource, string $id, array $data): ?array
+    {
+        return $this->put("{$resource}/{$id}", $data);
+    }
+
+    /** Vínculos plano↔feature, com o `custom_value` cru do pivot. */
+    public function listPlanFeatures(string $planId): ?array
+    {
+        return $this->get("plan/{$planId}/feature");
+    }
+
+    /** Upsert do vínculo — o Spelt notifica os assinantes a cada chamada, então só chame se mudou. */
+    public function linkPlanFeature(string $planId, string $featureId, string $value): ?array
+    {
+        return $this->post("plan/{$planId}/feature", [
+            'plan_feature_id' => $featureId,
+            'custom_value' => $value,
+            'status' => 'active',
+        ]);
+    }
+
+    public function listPlanCreditGrants(string $planId): ?array
+    {
+        return $this->get("plan/{$planId}/credit-grant");
+    }
+
+    /**
+     * Upsert por `credit_type_id`. ⚠️ `expiry_days` e `status` omitidos voltam ao padrão do Spelt
+     * (0 e active) — reenvie os valores atuais para não apagar o que foi ajustado na tela.
+     */
+    public function upsertPlanCreditGrant(string $planId, array $data): ?array
+    {
+        return $this->post("plan/{$planId}/credit-grant", $data);
+    }
+
     /** Último erro da External API (status + corpo) para depuração em comandos. */
     public function lastError(): ?array
     {
@@ -229,9 +406,13 @@ class SpeltClient
         return $data;
     }
 
-    protected function get(string $path): ?array
+    protected function get(string $path, array $query = []): ?array
     {
-        $response = $this->http()->get($this->externalUrl($path));
+        // Query vazia não vai como argumento: o cliente HTTP trocaria por ela a query string que
+        // estiver escrita no caminho, e o filtro sumiria sem erro.
+        $response = $query === []
+            ? $this->http()->get($this->externalUrl($path))
+            : $this->http()->get($this->externalUrl($path), $query);
 
         return $this->unwrap($response, 'GET', $path);
     }

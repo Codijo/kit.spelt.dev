@@ -125,6 +125,23 @@ do produto pertence a uma Account; o isolamento é por `account_id`.
 - **Sessões caem quando a conta é suspensa ou cancelada** (`seller.customer.suspended|cancelled` →
   `AccountService::revokeSessions()`). O gate fecha as rotas do produto pelo `has_access`; a revogação fecha o que
   fica fora dele (`/me`, portal). Quem volta a ter acesso entra de novo pelo SSO.
+- **Membros e papéis** (2026-12-04) — usuário é pessoa: o membro da conta no portal do Spelt, com o papel de lá.
+  Entra pelo `user` do SSO, pelos webhooks `seller.customer.user.created|updated|removed` e pelo
+  `spelt:members:reconcile` (de hora em hora, `GET /customer/{id}/user`), todos pelo `Services\Core\Account\MemberSync`.
+  O kit espelha; convite, papel e remoção são feitos na tela Membros do portal.
+  - Membro removido ou fora de `active`: usuário inativo e tokens apagados na hora. Inativo não entra pelo SSO (403);
+    `user` de outro customer no payload é recusado (401).
+  - Webhook de conta, assinatura e crédito não cria usuário (o e-mail deles é o da conta). O usuário antigo com o
+    e-mail da conta é adotado pelo membro de mesmo e-mail; sem ele, o reconcile o desativa. SSO sem `user` segue com
+    o usuário da conta.
+  - **Papel:** `Enums\Type\Core\UserRole`, espelho do Spelt. O kit só separa quem administra a conta
+    (`managesAccount()`, hoje o Admin) de quem opera; papel desconhecido ou nulo opera. O middleware `account.admin`
+    guarda o `portal-link`; rota do produto que configure a conta ou gaste entra nele. O `/me` e o SSO levam
+    `user.role` e `user.is_admin`.
+  - **Sessão de suporte** ("Entrar como cliente" no Spelt, bloco `impersonation` do SSO): o kit não abre, só registra.
+    Entra com o papel do membro; o token (`spelt-support`) guarda quem do Seller está ali (`impersonator_*`), o `/me`
+    devolve `impersonation` e o `last_login_at` do membro não muda.
+  - O factory cria Admin; teste de quem opera usa `User::factory()->role(UserRole::MARKETING)`. Ver `MemberTest`.
 - **SSO: só 404 é "token inválido".** Chave recusada, 5xx ou rede lançam `SpeltUnavailableException` e o endpoint
   responde 503, com o motivo no log. Não trate falha do Spelt como token vencido.
 - **Crédito — o saldo é do Spelt** (módulo de Créditos). Spec §8.6.
@@ -144,18 +161,66 @@ do produto pertence a uma Account; o isolamento é por `account_id`.
 - **`App\Contracts\ProductProvisioner`** — ganchos `provision`/`onPlanChanged`/`teardown`
   (por fila). Padrão = `Services\Spelt\NullProductProvisioner` (no-op). Spec §10.
 
+### Notificações do produto — o Spelt avisa o cliente, o kit grava o fato
+
+O produto detecta um fato e chama `Services\Spelt\ProductNotifier::notify()`; o Spelt entrega o e-mail e o sino
+(texto, remetente e descadastro ficam lá). Contrato e passo a passo: `docs/technical/spelt-product-notifications.md`.
+
+- **A `Idempotency-Key` é do FATO, nunca da tentativa.** No Spelt ela não expira: chave aleatória por tentativa faz de
+  cada retry um segundo e-mail. Monte com `ProductNotifier::keyFor($event, $account, ...partes do fato)`.
+- **Uma linha por fato** em `spelt_product_notifications` (`Models\Spelt\ProductNotification`), única pela chave. O
+  mesmo fato detectado duas vezes grava e enfileira uma vez. Sai na eliminação de dados da conta.
+- **`Jobs\Spelt\ProductNotificationJob`**: 6 tentativas com backoff. Repete transporte, `429` (depois do
+  `Retry-After`), `5xx` e canal `enqueue_failed`; os outros `4xx` viram `refused` com o `code`, sem repetir.
+- **`SpeltClient::sendNotification()`** devolve null com `code` e `retry_after` no `lastError()`, e não usa `retry()`:
+  quem repete é a fila.
+- **Aviso novo** = um `case` em `Enums\Type\Spelt\ProductNotificationEvent` (o valor é a chave criada no App do Spelt)
+  + a chamada do `notify()`. O `USAGE_LIMIT_REACHED` é só o exemplo.
+- **`SPELT_NOTIFICATIONS_ENABLED`** vem `false` e é lida só no worker: desligada, o fato é gravado (`disabled`) e o
+  aviso não sai. Em DEV, ligue só com chave `splt_test_` (simula, não entrega). Fila: `QUEUE_SPELT_NOTIFICATION`.
+
 ### Comandos de dev — conta local vs. compra real no Spelt
 
 | Comando | O que faz | Quando usar |
 |---|---|---|
 | `dev:token` | Cria conta+assinatura+créditos **só no produto** (local) e imprime um token. NÃO existe no Spelt. | Testar o Platform isolado, sem o Spelt. |
 | `dev:spelt-purchase {plan_id?}` | Cria customer + usuário + assinatura no **Spelt** e **quita a fatura** (test mode) → ativa + concede os créditos do plano + dispara os webhooks. | Testar o **portal Customer do Spelt** de verdade (assinatura/créditos reais). |
+| `spelt:catalog:sync` | Cria/confere no **Spelt** a categoria, o tipo de crédito, as features e os planos de `config/spelt-catalog.php`. Não é comando de dev: roda também em produção (seção abaixo). | Antes do `dev:spelt-purchase`, e sempre que a tabela de planos mudar. Substituiu o `dev:spelt-catalog` em 2026-12-04. |
 
 `dev:spelt-purchase` exige `SPELT_API_URL` + `SPELT_API_KEY` (use `splt_test_`). Sem `plan_id`,
 lista os planos e pergunta. A quitação é via `POST /invoice/{id}/pay` (Payment COMPLETED sem
 dinheiro real). **Gotcha:** o `GET /invoice/{id}` da External API pode estar quebrado (relação
 `items` inexistente no Spelt) — o comando cai no `total_price` da assinatura como valor da
 quitação, então não depende dele.
+
+### Catálogo de planos — `spelt:catalog:sync`
+
+A tabela comercial (preço, franquia de créditos e validade, limites por feature, trial, anual, troca pelo
+próprio cliente, legados) vive em **`config/spelt-catalog.php`**, que no kit traz um catálogo de exemplo.
+Mudar plano = editar o config e:
+
+```bash
+php artisan spelt:catalog:sync --dry-run       # relatório: o que cria, o que diverge
+php artisan spelt:catalog:sync                 # cria o que falta + alinha o estrutural
+php artisan spelt:catalog:sync --sync-values   # também sobrescreve nome/preço/limite/franquia divergentes
+```
+
+- **É cliente da External API, não CRUD de catálogo** (spec §6.2): o cadastro de planos continua sendo a tela do
+  Spelt. O comando só leva a tabela do config para lá, por slug, e relata a diferença. Não há tela nem rota de
+  plano no kit.
+- **Valor editado na tela do Spelt não é sobrescrito** sem `--sync-values`: aparece como "divergência (mantida)".
+  Entra sempre o que é estrutural: status ativo, categoria do plano, `self_service`, vínculo e franquia ausentes,
+  legados arquivados.
+- **Só escreve quando algo difere.** Cada vínculo de feature gravado notifica o plano (`seller.plan.updated`); a
+  segunda execução sem mudança não faz escrita nenhuma.
+- **Listagem paginada:** `SpeltClient::listCatalog()` percorre todas as páginas. Ler só a primeira (20 itens) criava
+  duplicata em Seller com catálogo grande.
+- **Roda em produção**, com confirmação (`--force` pula). O alvo é o Spelt de `SPELT_API_URL` com a `SPELT_API_KEY`
+  (`splt_test_` grava no modo de teste). 🔴 Confira os dois antes de rodar sem `--dry-run`.
+- `PRODUCT_PLATFORM_URL` vira o `app_url` da categoria: vazio, o cliente assina e não tem link para entrar (o
+  comando avisa). `PRODUCT_ICON_URL` é o ícone do card.
+- Depende de `PUT plan-feature/{id}` e de `settings` no `GET /plan` da External API do Spelt.
+- Pest: `tests/Feature/CatalogSyncTest.php` (Spelt fake em memória, com paginação).
 
 ## IA (LLM) — camada genérica (`App\Services\Ai`)
 
@@ -327,6 +392,9 @@ registrado lá; o kit registra o **uso**, que o Spelt não vê (depois do SSO, o
 - `RecordAccessLog` (grupo `api`, no `terminate`) → `Services\Core\Account\AccessLogService` →
   `core_account_access_logs` (`Models\Core\Account\AccessLog`). Rota nova com `auth:api` entra sozinha.
 - Uma linha por usuário, IP, porta e dia, com o primeiro e o último uso (UTC); uma gravação por minuto por chave.
+- **Pessoa, não conta:** cada linha é de um membro (ver "Membros e papéis"). Na sessão de suporte do Spelt, a linha
+  grava também quem do Seller usou (`impersonator_*`), separada do uso do membro; o `--email` do
+  `account:access-log` acha as duas.
 - **IP real:** é o `$request->ip()`, levado ao cliente pelo padrão do Spelt (abaixo).
 - **Porta de origem (CGNAT):** coluna pronta, gravada como 0. Repassar a porta pelo Cloudflare foi adiado em
   2026-11-05; quando entrar, é configuração (`ACCESS_LOG_PORT_HEADER`), sem código.
@@ -354,7 +422,7 @@ Coolify apaga o `X-Forwarded-For` que o Cloudflare montou; sem tratamento, `$req
 (`ACCOUNT_PURGE_RETENTION_DAYS`, 90 por padrão; zero desliga). O prazo conta do `billing_subscriptions.cancelled_at`
 e tem de bater com os Termos do produto.
 
-- **Sai** (`Services\Core\Account\AccountPurgeService`): tokens, exportações (linha e arquivo), log de IA, usuários
+- **Sai** (`Services\Core\Account\AccountPurgeService`): tokens, exportações (linha e arquivo), avisos enviados pelo Spelt, log de IA, usuários
   e as tabelas do produto. **Fica:** a `Account` (com `purged_at`), o espelho da assinatura, o ledger (zerado por
   uma linha de fechamento) e os registros de acesso, que saem pelo `model:prune`.
 - **Tabela nova do produto com `account_id`** entra no `productPlan()` do serviço (filho antes do pai) ou no

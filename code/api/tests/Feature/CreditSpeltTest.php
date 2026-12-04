@@ -307,3 +307,18 @@ it('pós-pago: o consumo pendente além do lote não trava, vai para a fatura', 
 
     expect(app(CreditService::class)->canConsume($account))->toBeTrue();
 });
+
+// ── O reconcile lê só os lotes do customer ──────────────────────────────
+
+it('a leitura dos lotes vai ao Spelt com o filtro do customer, do status e da página', function () {
+    // Regressão de 2026-12-04: o `get()` mandava uma query vazia, e o cliente HTTP trocava por ela a
+    // query string escrita no caminho. O reconcile lia `/credit` sem `customer_id`.
+    Http::fake(['*' => Http::response(['data' => []])]);
+
+    app(\App\Services\Spelt\SpeltClient::class)->getCustomerCredits('01M1P7WFZGF0E570YSHYJ7376K');
+
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), '/credit?')
+        && $request['customer_id'] === '01M1P7WFZGF0E570YSHYJ7376K'
+        && $request['status'] === 'active'
+        && (int) $request['per_page'] === 100);
+});

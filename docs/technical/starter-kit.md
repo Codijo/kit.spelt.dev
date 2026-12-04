@@ -38,6 +38,7 @@ Você foca no **serviço**; a **gestão** é do Spelt. O produto se copia para u
 | 12 | **Enforcement de downgrade** | **Hook por produto** (`onPlanChanged`) — kit não impõe política | 08-11 |
 | 13 | **Namespaces** | **O Model define o domínio; Controllers/Services/Requests/Jobs/traits seguem a mesma cadência.** Domínios: `Core\Account`, `Billing`, `Spelt` (integração). Tabelas prefixadas (`core_*`/`billing_*`/`spelt_*`). Contratos do produto em `App\Contracts`; services em `App\Services\<Domínio>\*`. *(Refinado 08-28 — era o flat `App\Spelt\*`.)* | 08-11 / 08-28 |
 | 14 | **Portal do SSO reverso** | **Aprendido no SSO** (`panel_url` → `accounts.spelt_panel_url`) | 08-31 |
+| 16 | **Membros e sessão de suporte** | **O kit espelha os membros do Spelt e registra a sessão de suporte; não gere membros nem abre a sessão.** Um usuário por pessoa (`MemberSync`), com o papel de lá (`UserRole`, middleware `account.admin`); membro removido ou inativo perde o acesso na hora. A sessão "Entrar como cliente" é aberta no Spelt e chega no bloco `impersonation` do SSO: o kit grava quem do Seller usou no token e no registro de acesso. Convite, papel e remoção de membro seguem na tela Membros do portal. | 12-04 |
 | 15 | ~~**Escopo desta sessão**~~ | ~~Só a spec~~ — superada: a Fase 1 foi implementada (ver §19) | 08-10 |
 
 ---
@@ -141,7 +142,17 @@ Ao criar um produto novo (ex.: `webhooks.io`), copia-se o par e renomeia para `c
 
 ### 6.2 Corta (fica no Spelt)
 
-Billing inteiro, Support, Affiliate, Fiscal, Gateway + drivers, Communication, **central de notificações ao cliente**, Backoffice, Catalog **CRUD** de planos, `TenantType`/hierarquia, os 4 contextos, `ResolveDelegatedTenant`, impersonation, `EnsureTenantType`, `livemode`/`LivemodeScope`, `DomainResolverService` multi-Seller, e a **External API v1** (o kit é *cliente* dela, não servidor).
+Billing inteiro, Support, Affiliate, Fiscal, Gateway + drivers, Communication, **central de notificações ao cliente**, Backoffice, Catalog **CRUD** de planos, `TenantType`/hierarquia, os 4 contextos, `ResolveDelegatedTenant`, a **abertura** da sessão de suporte (impersonation) e a **gestão** de membros (convite, papel, remoção), `EnsureTenantType`, `livemode`/`LivemodeScope`, `DomainResolverService` multi-Seller, e a **External API v1** (o kit é *cliente* dela, não servidor).
+
+> **Membros e sessão de suporte: o kit espelha e registra, não gere** (decisão 16, 2026-12-04). Cada membro da conta
+> no Spelt é um usuário aqui (`MemberSync`: `user` do SSO, webhooks `seller.customer.user.*` e `spelt:members:reconcile`),
+> com o papel de lá. A sessão de suporte que o Spelt abre entra como o membro representado; o token e o registro de
+> acesso guardam quem do Seller usou. O kit não tem tela de membros nem botão de "entrar como".
+
+> **O `spelt:catalog:sync` não é exceção ao corte.** O kit não tem tela, rota nem tabela de plano. O comando é um
+> cliente da External API: leva a tabela de `config/spelt-catalog.php` para o Spelt, por slug, cria o que falta e
+> relata o que diverge. O CRUD de catálogo, e a palavra final sobre cada valor, continuam na tela do Spelt: o que
+> foi editado lá só é sobrescrito com `--sync-values`. Ver §22.1.
 
 ### 6.3 Adiciona (o núcleo do kit)
 
@@ -191,9 +202,13 @@ isso o token é consumido no **middleware do guard** (`EnsureAuthenticated`), qu
    Só aceita token emitido pela conta da chave; a rota pública `/public/sso/validate`, sem chave, aceitava token da
    Loja de qualquer Seller (2026-11-18).
 2. Payload: `tenant_id`, `tenant_email`, `tenant_name`, `panel_url`, `subscriptions[]`
-   (cada uma com `status`, **`has_access`**, `trial_end`).
+   (cada uma com `status`, **`has_access`**, `trial_end`), `user` (o membro que entrou: `id`, `customer_id`, `name`,
+   `email`, `role`, `is_owner`, `status`) e `impersonation` (só na sessão de suporte: `seller_user_id`,
+   `seller_user_name`, `seller_user_email`).
 3. `firstOrCreate` da **Account** (por `spelt_tenant_id`) — grava também `spelt_panel_url`
-   (o portal Customer do Seller, aprendido daqui) + `firstOrCreate` do **User** (por email).
+   (o portal Customer do Seller, aprendido daqui) + o **User** do membro (`MemberSync`, por `spelt_user_id`; adota o
+   usuário antigo de mesmo e-mail). Membro de outro customer no payload: **401**. Membro inativo: **403**. Sem `user`
+   no payload, vale o usuário da conta pelo `tenant_email`, como antes.
 4. Sincroniza assinatura + entitlements via **`SubscriptionSync`** (trial conta como ativo).
 5. Grava o cookie de sessão e redireciona limpando a URL (token é uso único). **Sem senha.**
 
@@ -217,6 +232,8 @@ ativo com acesso**; `created` é tratado (o trial NÃO emite `activated`); os va
 |---|---|
 | `seller.customer.created` / `activated` | cria/reativa `Account` → `ProvisionAccountJob` |
 | `seller.customer.suspended` / `cancelled` | suspende/encerra `Account` → teardown/suspend |
+| `seller.customer.user.created` / `updated` | `MemberSync::apply` — cria ou atualiza o usuário do membro (papel e situação); só em conta que o produto já conhece |
+| `seller.customer.user.removed` | usuário inativo e tokens apagados na hora |
 | `seller.customer.updated` | a `Account` existente passa a ter o `name` do cadastro; conta que ainda não existe é ignorada (nasce pelo `created`/SSO) |
 | `seller.subscription.*` (created, activated, updated, upgraded, downgraded, cancellation_scheduled, cancelled, renewed, expired, trial_ended, payment_failed, access_blocked, access_restored) | `SubscriptionSync::apply` — reflete status + `has_access` + entitlements; dispara `onPlanChanged` (§10) no diff |
 | `seller.invoice.paid` | destrava a assinatura existente (reforço) |
@@ -265,6 +282,8 @@ ativo com acesso**; `created` é tratado (o trial NÃO emite `activated`); os va
 | `reportUsage(...)` | `POST /seller/external/v1/usage-record` | usage-based (opt-in, §15). **Não** abate crédito |
 | `generateReverseSso($customerId)` | `POST /seller/external/v1/customer/{id}/auth-token` | "Gerenciar assinatura" |
 | `createCheckoutSession(...)` | `POST /seller/external/v1/checkout-session` | upsell no produto (opcional) |
+| `listCatalog($resource)` · `createCatalogItem` · `updateCatalogItem` | `GET`/`POST`/`PUT /seller/external/v1/{plan,plan-feature,plan-category,credit-type}` | **`spelt:catalog:sync`** (§22.1). A listagem percorre todas as páginas |
+| `listPlanFeatures` · `linkPlanFeature` · `listPlanCreditGrants` · `upsertPlanCreditGrant` | `GET`/`POST /seller/external/v1/plan/{id}/feature` e `/credit-grant` | vínculos e franquia do plano, no mesmo comando |
 
 > ⚠️ **`SPELT_API_KEY` é lida via `config('services.spelt.api_key')` — worker longo-vivo cacheia no boot.**
 > Trocar a chave (placeholder → `splt_live_`) NÃO chega ao worker do Horizon/queue que já roda; ele segue
@@ -594,7 +613,7 @@ e a **lista de gotchas** — fica no runbook de CADA deploy: **`deploy.<projeto>
 
 ## 20. O que fica no Spelt (não implementar no kit)
 
-Billing · Planos (CRUD) · Faturas · Pagamentos · Cupons · Wallet · Proration · Tax · Usage **billing** · Gateway + drivers · Fiscal/NF · Suporte/Tickets · Afiliados · Communication · **Notificações ao cliente** · Backoffice · `TenantType`/hierarquia · 4 contextos · Access-grant delegado · Impersonation · `livemode` · Resolução de domínio multi-Seller · External API v1 (o kit é **cliente**).
+Billing · Planos (CRUD) · Faturas · Pagamentos · Cupons · Wallet · Proration · Tax · Usage **billing** · Gateway + drivers · Fiscal/NF · Suporte/Tickets · Afiliados · Communication · **Notificações ao cliente** · Backoffice · `TenantType`/hierarquia · 4 contextos · Access-grant delegado · Impersonation (**abrir** a sessão de suporte; o kit só registra a que o Spelt abre) · Gestão de membros (convite, papel, remoção; o kit espelha) · `livemode` · Resolução de domínio multi-Seller · External API v1 (o kit é **cliente**).
 
 ---
 
@@ -607,6 +626,7 @@ Billing · Planos (CRUD) · Faturas · Pagamentos · Cupons · Wallet · Prorati
 | `/api/seller/external/v1/sso/validate` (uso único, 60s, com a API Key; recusa token de outro Seller) | **Já existe** desde 2026-11-18 (sso-seller.md) | Não |
 | Enriquecer payload de webhook/SSO com features do plano | **Otimização futura** — evita chamada extra a `GET /plan` | Não |
 | `POST /plan-category` aceitar `app_url`, `icon_url`, `show_on_dashboard`, `dashboard_order`, `group_name` + `PUT /plan-category/{id}` | **Feito 2026-09-04** (Fábrica de Lead). Sem os campos de dashboard a categoria nasce inútil: o cliente assina e não tem por onde entrar. O `PUT` é o que torna o provisionamento por API idempotente | **Sim** para provisionar catálogo por API |
+| `PUT /plan-feature/{id}` + `settings` no `GET /plan` | Usados pelo `spelt:catalog:sync` (2026-12-04) para alinhar feature e conferir a troca de plano pelo cliente. Sem `settings` no retorno, o comando avisa e não confere | **Sim** para o `spelt:catalog:sync` completo |
 | `plan_name`/`plan_slug` no `SubscriptionDTO` dos webhooks | Hoje vem só `plan_id`; o kit contorna buscando o plano no `EntitlementService`. Enviar no payload eliminaria a dependência | Não (contornado) |
 | Registro do **login** por 6 meses (Marco Civil, art. 15) | **Entregue 2026-11-05** (`api.spelt.com.br/docs/todo/done/2026-11-04-guardar-os-registros-de-login-e-uso-do-spelt-por-6-meses.md`, spec em `docs/technical/access-logs.md`). O kit registra o uso; o login só o Spelt vê | Não para o produto; sim para o Spelt cumprir a lei |
 
@@ -630,9 +650,25 @@ O 2º produto sobre o kit. O que ele devolveu para o template:
 | `plan_name`/`plan_slug` nunca preenchiam | O `SubscriptionDTO` do webhook traz só `plan_id`. A assinatura ficava sem plano na tela. Corrigido no `EntitlementService`, que já buscava o plano inteiro para extrair as features. |
 
 **Uma lacuna de provisionamento:** o produto não tinha como criar seu catálogo no Spelt.
-Virou o **`dev:spelt-catalog`** — genérico, dirigido por `config/spelt-catalog.php`,
-idempotente por slug, com `--dry`. Cria categoria de plano, tipo de crédito, features e
-degraus, e vincula tudo. É o passo que antecede o `dev:spelt-purchase`.
+Virou o `dev:spelt-catalog` e, em 2026-12-04, o **`spelt:catalog:sync`** (vindo da Fábrica de
+Lead) — genérico, dirigido por `config/spelt-catalog.php`, idempotente por slug, com
+`--dry-run`. Cria categoria de plano, tipo de crédito, features e degraus, e vincula tudo. É o
+passo que antecede o `dev:spelt-purchase`.
+
+O comando antigo tinha quatro defeitos, que a troca corrige:
+
+| Defeito do `dev:spelt-catalog` | No `spelt:catalog:sync` |
+|---|---|
+| Lia só a primeira página das listagens: com mais de 20 itens não achava o slug e criava duplicata | `SpeltClient::listCatalog()` percorre todas as páginas |
+| Sobrescrevia por `PUT` o que foi editado na tela do Spelt | Valor existente só aparece como divergência; `--sync-values` alinha, campo a campo |
+| Nunca atualizava franquia nem validade de um plano existente | Quantidade, validade (`credit_expiry_days`) e cortesia do trial são conferidas e alinhadas com `--sync-values` |
+| Recusava rodar em produção, onde o catálogo também precisa nascer | Roda em produção com confirmação (`--force` pula) |
+
+Entra sempre, sem `--sync-values`, o que é estrutural: status ativo, categoria do plano, troca
+pelo próprio cliente (`self_service`), vínculo e franquia ausentes, legados arquivados. Só
+escreve quando algo difere, porque cada vínculo gravado notifica o plano (`seller.plan.updated`).
+
+É **cliente da External API, não CRUD de catálogo** (§6.2): o cadastro continua na tela do Spelt.
 
 > ⚠️ **A categoria de plano é obrigatória na prática.** Sem ela vinculada ao plano, o cliente
 > assina, paga, é provisionado — e **não tem por onde entrar no produto**, porque o dashboard
