@@ -50,3 +50,6 @@ mutagen.yml.lock
 
 # === Por máquina (não é do projeto) ===
 mutagen.yml.lock
+
+# Anotações privadas do responsável técnico (tokens, chaves): nunca entram no git nem na imagem.
+.secret/

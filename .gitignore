@@ -50,3 +50,6 @@ mutagen.yml
 # apenas `.claude/settings.json` - diretorio excluido nao admite reinclusao.
 .claude/
 # === FIM PADRAO ===
+
+# Anotações privadas do responsável técnico (tokens, chaves): nunca entram no git nem na imagem.
+.secret/
