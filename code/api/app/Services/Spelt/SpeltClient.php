@@ -2,6 +2,7 @@
 
 namespace App\Services\Spelt;
 
+use App\Exceptions\Spelt\SpeltUnavailableException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -198,12 +199,34 @@ class SpeltClient
      * (`/public/sso/validate`, sem chave) aceitava token gerado pela Loja de QUALQUER Seller do Spelt: alguém criava a
      * própria Loja, gerava um token e o entregava ao produto, que abria conta e espelhava as assinaturas do payload
      * (incidente de 2026-11-18 no Spelt). Token de outra conta volta 404, como token vencido.
+     *
+     * Só o 404 quer dizer "token inválido". Qualquer outra falha (chave recusada, 5xx, rede) lança
+     * SpeltUnavailableException: tratada como null, uma `SPELT_API_KEY` errada derrubava todo login com a
+     * mensagem de token vencido e nenhuma linha no log (achado na iPORTO, 2026-11-18).
+     *
+     * @throws SpeltUnavailableException
      */
     public function validateSso(string $token): ?array
     {
-        $response = $this->http()->get($this->externalUrl('sso/validate'), ['token' => $token]);
+        try {
+            $response = $this->http()->get($this->externalUrl('sso/validate'), ['token' => $token]);
+        } catch (\Throwable $e) {
+            $this->unreachable('GET', 'sso/validate', $e);
 
-        return $response->successful() ? $response->json('data') : null;
+            throw new SpeltUnavailableException('Spelt inacessível na validação do SSO.', previous: $e);
+        }
+
+        if ($response->status() === 404) {
+            return null;
+        }
+
+        $data = $this->unwrap($response, 'GET', 'sso/validate');
+
+        if (! is_array($data)) {
+            throw new SpeltUnavailableException("Spelt respondeu {$response->status()} na validação do SSO.");
+        }
+
+        return $data;
     }
 
     protected function get(string $path): ?array

@@ -30,7 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // API-only: sem grupo web. Aliases da camada de integração com o Spelt.
         $middleware->alias([
-            // Gate de acesso por assinatura (has_access + status). Ver App\Http\Middleware\EnsureSpeltAccess.
+            // Gate de acesso por assinatura (o `has_access` do Spelt, sozinho). Ver App\Http\Middleware\EnsureSpeltAccess.
             'spelt.access'  => \App\Http\Middleware\EnsureSpeltAccess::class,
             // Valida o Bearer secret dos webhooks recebidos do Spelt.
             'spelt.webhook' => \App\Http\Middleware\VerifySpeltWebhookSecret::class,

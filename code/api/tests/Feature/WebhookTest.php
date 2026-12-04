@@ -168,3 +168,23 @@ it('webhook recebido do Spelt some depois de 90 dias', function () {
 
     expect(WebhookEvent::pluck('spelt_event_id')->all())->toBe(['evt_recente']);
 });
+
+it('conta suspensa ou cancelada no Spelt perde as sessões abertas', function (string $event, \App\Enums\Status\Core\AccountStatus $status) {
+    $account = Account::factory()->create();
+    $other = Account::factory()->create();
+    $user = \App\Models\Core\Account\User::factory()->create(['account_id' => $account->id]);
+    $outsider = \App\Models\Core\Account\User::factory()->create(['account_id' => $other->id]);
+    $user->createToken('spelt-sso');
+    $user->createToken('spelt-sso');
+    $outsider->createToken('spelt-sso');
+
+    postWebhook(['id' => "evt_{$event}", 'event' => $event, 'data' => ['id' => $account->spelt_tenant_id]])->assertOk();
+
+    expect($account->fresh()->status)->toBe($status)
+        ->and($user->tokens()->count())->toBe(0)
+        // Só as sessões da conta atingida caem.
+        ->and($outsider->tokens()->count())->toBe(1);
+})->with([
+    'suspensa' => ['seller.customer.suspended', \App\Enums\Status\Core\AccountStatus::SUSPENDED],
+    'cancelada' => ['seller.customer.cancelled', \App\Enums\Status\Core\AccountStatus::CANCELLED],
+]);

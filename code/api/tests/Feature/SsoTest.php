@@ -36,3 +36,19 @@ it('rejeita token SSO inválido (401)', function () {
 
     $this->postJson('/api/spelt/sso', ['token' => 'ruim'])->assertStatus(401);
 });
+
+it('Spelt fora do ar ou chave recusada não vira "token inválido": responde 503', function (int $status) {
+    Http::fake(['*/api/seller/external/v1/sso/validate*' => Http::response(['message' => 'erro'], $status)]);
+
+    $this->postJson('/api/spelt/sso', ['token' => 'sso-123'])
+        ->assertStatus(503)
+        ->assertJsonPath('message', 'Não foi possível validar seu acesso agora. Tente de novo em instantes.');
+
+    expect(Account::count())->toBe(0);
+})->with([401, 403, 500, 503]);
+
+it('falha de rede na validação do SSO também responde 503', function () {
+    Http::fake(fn () => throw new \Illuminate\Http\Client\ConnectionException('timeout'));
+
+    $this->postJson('/api/spelt/sso', ['token' => 'sso-123'])->assertStatus(503);
+});

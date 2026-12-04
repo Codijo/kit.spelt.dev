@@ -69,16 +69,14 @@ class ReconcileCommand extends Command
                     continue;
                 }
 
-                $chosen = collect($subs)
-                    ->first(fn ($s) => in_array($s['status'] ?? null, ['active', 'trial'], true))
-                    ?? ($subs[0] ?? null);
-
-                if ($chosen) {
+                if ($chosen = SubscriptionSync::pick($subs)) {
                     $sync->apply($account, $chosen);
                 } elseif ($sub = $account->subscription) {
                     // Nenhuma assinatura viva no Spelt (cancelou e perdemos o webhook) → trava o acesso.
                     $sub->status = SubscriptionStatus::INACTIVE;
                     $sub->has_access = false;
+                    // Cancelamento descoberto tarde: conta a partir daqui (SubscriptionSync::trackCancellation).
+                    $sub->cancelled_at ??= now();
                     $sub->save();
                 }
 

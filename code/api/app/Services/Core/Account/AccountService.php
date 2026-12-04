@@ -5,6 +5,7 @@ namespace App\Services\Core\Account;
 use App\Enums\Status\Core\AccountStatus;
 use App\Enums\Status\Core\UserStatus;
 use App\Models\Core\Account\Account;
+use App\Models\Core\Account\PersonalAccessToken;
 use App\Models\Core\Account\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -83,5 +84,17 @@ class AccountService
         $user->save();
 
         return $user;
+    }
+
+    /**
+     * Encerra as sessões de todos os usuários da conta (tokens do Sanctum). Chamado quando a conta é suspensa ou
+     * cancelada no Spelt; devolve quantos tokens caíram.
+     */
+    public function revokeSessions(Account $account): int
+    {
+        return PersonalAccessToken::query()
+            ->where('tokenable_type', (new User)->getMorphClass())
+            ->whereIn('tokenable_id', $account->users()->select('id'))
+            ->delete();
     }
 }

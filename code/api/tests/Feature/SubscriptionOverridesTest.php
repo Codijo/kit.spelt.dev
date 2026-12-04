@@ -84,3 +84,33 @@ it('assinatura sem customização fica com o plano inteiro', function () {
         'plan-feature-project' => '5.00',
     ]);
 });
+
+it('o login por SSO não apaga o limite customizado: o payload do SSO não traz features', function () {
+    $tenant = (string) Str::ulid();
+    $account = Account::factory()->create(['spelt_tenant_id' => $tenant]);
+
+    $webhook = subscriptionWebhook('ovr_sso', $tenant, [
+        ['slug' => 'plan-feature-project', 'name' => 'Projetos', 'value' => '50.00', 'source' => 'subscription_override'],
+    ]);
+    postWebhook($webhook)->assertOk();
+
+    // O SSO manda a MESMA assinatura só com id, plano, status e fim do período (SsoService do Spelt).
+    Http::fake([
+        '*/api/seller/external/v1/sso/validate*' => Http::response(['data' => [
+            'tenant_id' => $tenant,
+            'tenant_email' => 'joao@acme.com',
+            'tenant_name' => 'Acme',
+            'subscriptions' => [[
+                'id' => $webhook['data']['id'], 'plan_id' => $webhook['data']['plan_id'],
+                'plan_slug' => 'starter', 'status' => 'active',
+            ]],
+        ]]),
+    ]);
+
+    $this->postJson('/api/spelt/sso', ['token' => 'sso-123'])->assertStatus(201);
+
+    expect($account->fresh()->subscription->entitlements)->toBe([
+        'plan-feature-seat' => '3.00',
+        'plan-feature-project' => '50.00',
+    ]);
+});

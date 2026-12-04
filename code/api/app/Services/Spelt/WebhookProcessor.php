@@ -2,7 +2,6 @@
 
 namespace App\Services\Spelt;
 
-use App\Enums\Status\Billing\SubscriptionStatus;
 use App\Enums\Status\Core\AccountStatus;
 use App\Models\Core\Account\Account;
 use App\Services\Billing\CreditService;
@@ -24,6 +23,7 @@ class WebhookProcessor
         private readonly CreditService $credits,
         private readonly \App\Contracts\ProductProvisioner $provisioner,
         private readonly SubscriptionSync $subscriptions,
+        private readonly SpeltClient $spelt,
     ) {}
 
     public function handle(string $event, array $data): void
@@ -67,9 +67,17 @@ class WebhookProcessor
         $this->provisioner->provision($account);
     }
 
+    /**
+     * Conta suspensa: além do status, as sessões abertas caem. O gate (`spelt.access`) fecha as rotas do produto
+     * pelo `has_access`, mas o token seguia autenticando o que fica fora dele (`/me`, portal) até vencer. Quem
+     * voltar a ter acesso entra de novo pelo SSO. Mesma decisão da iPORTO (2026-11-18).
+     */
     private function accountStatus(array $data, AccountStatus $status): void
     {
-        $this->account($data)?->update(['status' => $status]);
+        if ($account = $this->account($data)) {
+            $account->update(['status' => $status]);
+            $this->accounts->revokeSessions($account);
+        }
     }
 
     private function customerCancelled(array $data): void
@@ -79,6 +87,7 @@ class WebhookProcessor
             return;
         }
         $account->update(['status' => AccountStatus::CANCELLED]);
+        $this->accounts->revokeSessions($account);
         $this->provisioner->teardown($account);
     }
 
@@ -105,18 +114,26 @@ class WebhookProcessor
     }
 
     /**
-     * Fatura paga: o payload é de FATURA (sem os campos da assinatura), então só destrava a
-     * assinatura existente. O `subscription.renewed`/`activated` que acompanha o pagamento é
-     * quem carrega o estado completo (via syncSubscription).
+     * Fatura paga: relê a assinatura no Spelt e aplica pelo SubscriptionSync, como o SSO e o reconcile. Não decide
+     * acesso: antes, qualquer fatura paga da conta (avulso, multa, fatura antiga) religava uma conta cancelada ou em
+     * revisão de estorno até o reconcile seguinte (achado na Fábrica de Lead, 2026-11-09).
+     *
+     * A releitura cobre o motivo do atalho antigo: a primeira fatura paga libera na hora, sem esperar o
+     * `subscription.activated`, porque o Spelt já responde `has_access = true`. Sem resposta do Spelt, nada muda e o
+     * spelt:reconcile corrige depois.
      */
     private function invoicePaid(array $data): void
     {
-        $sub = $this->account($data)?->subscription;
-        if ($sub && ! $sub->has_access) {
-            $sub->status = SubscriptionStatus::ACTIVE;
-            $sub->has_access = true;
-            $sub->activated_at ??= now();
-            $sub->save();
+        $account = $this->account($data);
+
+        if (! $account?->spelt_tenant_id) {
+            return;
+        }
+
+        $subscriptions = $this->spelt->getCustomerSubscriptions($account->spelt_tenant_id);
+
+        if ($chosen = SubscriptionSync::pick($subscriptions ?? [])) {
+            $this->subscriptions->apply($account, $chosen);
         }
     }
 

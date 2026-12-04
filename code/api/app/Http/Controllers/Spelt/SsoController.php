@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Spelt;
 
+use App\Exceptions\Spelt\SpeltUnavailableException;
 use App\Http\Controllers\Controller;
 use App\Models\Core\Account\Account;
 use App\Services\Core\Account\AccountService;
@@ -31,7 +32,12 @@ class SsoController extends Controller
             return $this->fail('Token SSO ausente.', 422);
         }
 
-        $customer = $this->spelt->validateSso($token);
+        try {
+            $customer = $this->spelt->validateSso($token);
+        } catch (SpeltUnavailableException) {
+            // Não é token inválido: o Spelt não respondeu ou recusou a chave do produto. O detalhe já está no log.
+            return $this->fail('Não foi possível validar seu acesso agora. Tente de novo em instantes.', 503);
+        }
 
         if (! $customer) {
             return $this->fail('Token SSO inválido ou expirado.', 401);
@@ -53,14 +59,10 @@ class SsoController extends Controller
         ], 201);
     }
 
-    /** Baseline da assinatura no login: escolhe a ativa/trial (ou a 1ª) e aplica via SubscriptionSync. */
+    /** Baseline da assinatura no login: a mesma escolha do reconcile e da fatura paga (SubscriptionSync::pick). */
     private function syncSubscription(Account $account, array $subscriptions): void
     {
-        $chosen = collect($subscriptions)
-            ->first(fn ($s) => in_array($s['status'] ?? null, ['active', 'trial'], true))
-            ?? ($subscriptions[0] ?? null);
-
-        if ($chosen) {
+        if ($chosen = SubscriptionSync::pick($subscriptions)) {
             $this->subscriptions->apply($account, $chosen);
         }
     }
