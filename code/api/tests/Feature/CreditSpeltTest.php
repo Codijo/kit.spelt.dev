@@ -249,3 +249,42 @@ it('lista vazia do Spelt, com resposta, continua travando o acesso', function ()
 
     expect($account->subscription->fresh()->has_access)->toBeFalse();
 });
+
+// ── Quem decide se a conta pode consumir é o Spelt (`can_consume`) ─────────
+
+it('pós-pago com saldo negativo segue podendo consumir: vale o can_consume do Spelt', function () {
+    Http::fake(['*/balance' => Http::response(['data' => [
+        'net_available' => -120, 'total_available' => 0, 'total_debt' => 120, 'can_consume' => true,
+    ]])]);
+    $account = speltAccount();
+
+    expect(app(CreditService::class)->canConsume($account))->toBeTrue()
+        ->and($account->creditBalance())->toBe(-120);
+});
+
+it('o Spelt recusa o consumo mesmo com saldo positivo quando diz can_consume false', function () {
+    Http::fake(['*/balance' => Http::response(['data' => ['net_available' => 10, 'can_consume' => false]])]);
+
+    expect(app(CreditService::class)->canConsume(speltAccount()))->toBeFalse();
+});
+
+it('sem o campo, ou com valor que não é booleano, vale a régua de quem não tem excedente', function (mixed $canConsume, int $net, bool $expected) {
+    $data = ['net_available' => $net] + ($canConsume === 'ausente' ? [] : ['can_consume' => $canConsume]);
+    Http::fake(['*/balance' => Http::response(['data' => $data])]);
+
+    expect(app(CreditService::class)->canConsume(speltAccount()))->toBe($expected);
+})->with([
+    'ausente, com saldo' => ['ausente', 5, true],
+    'ausente, no zero' => ['ausente', 0, true],
+    'ausente, negativo' => ['ausente', -1, false],
+    'null, com saldo' => [null, 5, true],
+    'texto "false", com saldo' => ['false', 5, true],
+]);
+
+it('sem resposta do Spelt, o can_consume cai no ledger local e não bloqueia quem tem saldo', function () {
+    Http::fake(['*' => Http::response(['message' => 'fora'], 503)]);
+    $account = speltAccount();
+    app(CreditService::class)->grant($account, 10);
+
+    expect(app(CreditService::class)->canConsume($account))->toBeTrue();
+});
