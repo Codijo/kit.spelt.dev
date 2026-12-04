@@ -113,9 +113,26 @@ do produto pertence a uma Account; o isolamento é por `account_id`.
   sobreposto pelo que o Seller customizou para a assinatura ("Features & Limites" no Spelt: `features[]` com
   `source = subscription_override` no webhook e no `GET /customer/{id}/subscription`), `EntitlementService::refresh()`.
   Corrigido em 2026-11-11: até então só o plano valia (`SubscriptionOverridesTest`).
+- **`Services\Spelt\SubscriptionSync`** — caminho único para refletir a assinatura (SSO, webhook, fatura paga e
+  reconcile). Regras que moram nele, e não em quem chama:
+  - **Qual assinatura vale** (`pick()`): a viva mais cara; empate, a mais nova. Webhook de OUTRA assinatura, morta
+    ou mais barata, não sobrescreve a viva do espelho (plano gratuito em paralelo, rebaixamento por inadimplência).
+  - **Payload parcial** (o do SSO, sem `features` nem preço) não apaga o que o completo trouxe da mesma assinatura.
+  - **`cancelled_at`** é gravado uma vez, quando o cancelamento valeu (`ends_at` do Spelt), e zera na reativação.
+    É a referência para qualquer prazo contado a partir do cancelamento.
+  - **`seller.invoice.paid` não decide acesso**: relê a assinatura no Spelt. Fatura paga de avulso ou de conta
+    cancelada não religa nada.
+- **Sessões caem quando a conta é suspensa ou cancelada** (`seller.customer.suspended|cancelled` →
+  `AccountService::revokeSessions()`). O gate fecha as rotas do produto pelo `has_access`; a revogação fecha o que
+  fica fora dele (`/me`, portal). Quem volta a ter acesso entra de novo pelo SSO.
+- **SSO: só 404 é "token inválido".** Chave recusada, 5xx ou rede lançam `SpeltUnavailableException` e o endpoint
+  responde 503, com o motivo no log. Não trate falha do Spelt como token vencido.
 - **Crédito — o saldo é do Spelt** (módulo de Créditos). Spec §8.6.
   - **Saldo:** `CreditService::balance()` = `net_available` do Spelt (Partner API, cache de 5 min) menos o consumo
     ainda não enviado. Sem resposta do Spelt (fora do ar, conta do `dev:token`), cai no ledger local.
+  - **Pode consumir?** `CreditService::canConsume()` = o `can_consume` do Spelt. **Não decida pelo sinal do
+    saldo**: em plano com excedente pós-pago, saldo negativo é normal e vai para a fatura, até o `credit_limit`.
+    O `balance()` é o número a mostrar; o `canConsume()` é a pergunta antes de uma operação que consome.
   - **Consumo:** o produto grava no `Models\Billing\CreditLedger` (`CreditService::consume`) e o
     `spelt:credit:flush` (a cada 5 min, `Services\Spelt\CreditUsageReporter`) envia ao
     `POST /api/partner/v1/customer/{id}/credit/{slug}/consume`. A `spelt_report_reference` é gravada antes do
@@ -234,7 +251,11 @@ Supervisor, para o container `console` do deploy:
   `queue.connections.redis.retry_after` (180, em `config/queue.php`). Se um job passar do
   `retry_after` ainda rodando, o Redis o reenfileira e ele roda em **duplicidade** — mantenha
   o job idempotente e respeite a cascata.
-- **CRON:** o mesmo container roda `schedule:run` via `.docker/Console/cron.d/crontab` no deploy.
+- **CRON:** o mesmo container roda `schedule:run` via `.docker/Console/cron.d/crontab` no deploy. Os horários
+  do `routes/console.php` são lidos em `config('app.schedule_timezone')` (America/Sao_Paulo); o `timezone` do
+  app segue UTC.
+- **Ambiente do Horizon:** sem `HORIZON_ENV`, vale o `APP_ENV`. Defina `HORIZON_ENV` só para forçar outro bloco
+  do `config/horizon.php`.
 
 Diagnóstico: `supervisorctl status`; log em `storage/logs/horizon.log`; `php artisan
 horizon:status`. `Command "horizon" is not defined` = pacote não instalado (rode `composer install`).
