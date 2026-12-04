@@ -12,7 +12,8 @@ integração com o Spelt**. O comercial — billing, planos, cobrança, fatura, 
 notificações — **fica no Spelt**; este projeto é **cliente** da External API v1 do
 Spelt e **recebe webhooks** dele.
 
-> Spec canônica: `docs/technical/starter-kit.md` no repo `api.spelt.com.br`.
+> Spec canônica: `docs/technical/starter-kit.md` no repositório do kit (`Codijo/kit.spelt.dev`). O projeto gerado
+> pelo scaffold não recebe a pasta `docs/` do kit: consulte lá.
 > Briefs de produtos de referência + o TEMPLATE de brief: `docs/starter-kit-ideas/`.
 
 ## Ambiente
@@ -164,7 +165,8 @@ do produto pertence a uma Account; o isolamento é por `account_id`.
 ### Notificações do produto — o Spelt avisa o cliente, o kit grava o fato
 
 O produto detecta um fato e chama `Services\Spelt\ProductNotifier::notify()`; o Spelt entrega o e-mail e o sino
-(texto, remetente e descadastro ficam lá). Contrato e passo a passo: `docs/technical/spelt-product-notifications.md`.
+(texto, remetente e descadastro ficam lá). Contrato e passo a passo:
+`docs/technical/spelt-product-notifications.md`, no repositório do kit.
 
 - **A `Idempotency-Key` é do FATO, nunca da tentativa.** No Spelt ela não expira: chave aleatória por tentativa faz de
   cada retry um segundo e-mail. Monte com `ProductNotifier::keyFor($event, $account, ...partes do fato)`.
