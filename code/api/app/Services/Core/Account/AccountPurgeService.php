@@ -32,6 +32,8 @@ use Illuminate\Support\Facades\DB;
  *  - o ledger de créditos, como registro de que ele foi cliente. Uma linha de fechamento zera o
  *    saldo, para o histórico não entrar na conta de quem voltar (o ledger é a reserva do saldo e a
  *    base da conferência do reconcile);
+ *  - as devoluções de crédito (`billing_credit_refunds`), que são histórico de cobrança como o ledger. O
+ *    assunto que motivou sai com as tabelas do produto; a linha guarda só o motivo, a referência e a quantidade;
  *  - os registros de acesso (`core_account_access_logs`), que a lei manda guardar por 6 meses. Saem
  *    sozinhos no `model:prune`, 7 meses depois do uso (AccessLog).
  *
@@ -45,7 +47,7 @@ class AccountPurgeService
      * com `account_id` tem de estar no plan(): há teste que lê o schema e cobra, para uma tabela
      * nova não guardar dado de ex-cliente em silêncio.
      */
-    public const KEPT_TABLES = ['billing_subscriptions', 'billing_credit_ledger', 'core_account_access_logs'];
+    public const KEPT_TABLES = ['billing_subscriptions', 'billing_credit_ledger', 'billing_credit_refunds', 'core_account_access_logs'];
 
     public function __construct(private readonly CreditService $credits) {}
 

@@ -159,6 +159,23 @@ do produto pertence a uma Account; o isolamento é por `account_id`.
   - **Ledger:** fila do consumo, histórico e reserva. `credit.granted`/`credit.expired` gravam nele e apagam o cache
     do saldo. O `spelt:reconcile` avisa quando ele não fecha com o Spelt.
   - **Não use `usage-record`** (`reportUsage`) para crédito: é medição de cobrança por uso e não abate lote.
+  - **Devolução de crédito** (2026-12-14, veio da Fábrica de Lead): `Services\Billing\CreditRefundService::request()`
+    pede ao Spelt (`POST /seller/external/v1/credit/grant`, `SpeltClient::grantCredit()`) e o lote chega ao ledger
+    pelo `credit.granted`. A política é do produto, em `config/credits.php › refunds`: cada motivo com o teto em % da
+    franquia do plano (`spelt-catalog.plans.<slug>.credits`) por mês da franquia, contado da renovação (o anual
+    também tem teto por mês). **No kit a lista vem vazia e não há env para ligar**: sem motivo, nada é devolvido.
+    - A vaga é uma linha em `billing_credit_refunds` (`Models\Billing\CreditRefund`), criada sob trava por conta e
+      única por `(account_id, reference)`. O `SendCreditRefundJob` envia (uma tentativa, não lança); se falhar, o
+      `spelt:credit:flush` reenvia com a mesma `Idempotency-Key` (`credit-refund:{reference}`) e avisa o que passou
+      de 1 h. Fica na eliminação da conta (`KEPT_TABLES`).
+    - **A referência é do fato**: quem pede escolhe (na Fábrica, `lead:{id}:{entrega}`, para a reentrega cobrar e
+      poder devolver de novo). O retorno (`CreditRefundOutcome`): `not_allowed`, `already`, `cap_reached`, `requested`.
+    - Validade do lote: a do plano, senão a global do catálogo; sem um número de dias nas duas, a
+      `credits.refund_expiry_days` (o `credit/grant` exige ≥ 1).
+    - **Tela:** a rota da lista devolve `credit_refunds` (`CreditRefundService::allowances()`, `{enabled, cap, used,
+      remaining, cycle_ends_at}` por motivo) para o Platform dizer o teto antes do clique; a ação que devolve
+      responde o `status` do pedido e o `allowance` do motivo; o item expõe `pending`/`refunded` pelo `morphMany`
+      do assunto (`CreditRefund::state()`). Ver `tests/Feature/CreditRefundTest.php`.
 - **`App\Contracts\ProductProvisioner`** — ganchos `provision`/`onPlanChanged`/`teardown`
   (por fila). Padrão = `Services\Spelt\NullProductProvisioner` (no-op). Spec §10.
 
@@ -426,7 +443,7 @@ e tem de bater com os Termos do produto.
 
 - **Sai** (`Services\Core\Account\AccountPurgeService`): tokens, exportações (linha e arquivo), avisos enviados pelo Spelt, log de IA, usuários
   e as tabelas do produto. **Fica:** a `Account` (com `purged_at`), o espelho da assinatura, o ledger (zerado por
-  uma linha de fechamento) e os registros de acesso, que saem pelo `model:prune`.
+  uma linha de fechamento), as devoluções de crédito e os registros de acesso, que saem pelo `model:prune`.
 - **Tabela nova do produto com `account_id`** entra no `productPlan()` do serviço (filho antes do pai) ou no
   `KEPT_TABLES`. Um teste lê o schema e falha enquanto ela não estiver num dos dois.
 - Conta com consumo de crédito ainda não enviado ao Spelt espera o `spelt:credit:flush`. Quem volta, usa e

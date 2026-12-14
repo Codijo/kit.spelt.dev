@@ -1,6 +1,6 @@
 # Devolver crédito ao cliente por motivo, com teto pela franquia do plano
 
-> **Data:** 2026-12-14 · **Status:** aberta · **Escopo:** `code/api` (`Services\Billing`, `SpeltClient`,
+> **Data:** 2026-12-14 · **Status:** concluída em 2026-12-14 · **Escopo:** `code/api` (`Services\Billing`, `SpeltClient`,
 > `spelt:credit:flush`, eliminação da conta)
 > **Vizinhos:** `CreditService`, `CreditUsageReporter`, `AccountPurgeService::KEPT_TABLES`
 

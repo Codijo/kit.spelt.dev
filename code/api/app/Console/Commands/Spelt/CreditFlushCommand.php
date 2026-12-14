@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands\Spelt;
 
+use App\Services\Billing\CreditRefundService;
 use App\Services\Spelt\CreditUsageReporter;
 use Illuminate\Console\Command;
 
@@ -11,6 +12,9 @@ use Illuminate\Console\Command;
  * Roda a cada 5 minutos (routes/console.php). Só a linha confirmada sai da fila; a que falhou
  * volta no próximo ciclo com a mesma `reference`, e o Spelt responde como replay se já tinha
  * debitado. Ver CreditUsageReporter.
+ *
+ * Reenvia também a devolução de crédito que o job não conseguiu confirmar (CreditRefundService), com a mesma
+ * referência.
  *
  *   php artisan spelt:credit:flush --dry-run
  *   php artisan spelt:credit:flush --account=01M1P7WFZGF0E570YSHYJ7376K
@@ -23,9 +27,10 @@ class CreditFlushCommand extends Command
 
     protected $description = 'Envia ao Spelt o consumo de crédito pendente no ledger';
 
-    public function handle(CreditUsageReporter $reporter): int
+    public function handle(CreditUsageReporter $reporter, CreditRefundService $refunds): int
     {
         $dryRun = (bool) $this->option('dry-run');
+        $refundsFailed = $this->retryRefunds($refunds, $dryRun);
         $accounts = $reporter->accountsWithPending($this->option('account') ?: null);
 
         if ($accounts->isEmpty()) {
@@ -33,7 +38,7 @@ class CreditFlushCommand extends Command
                 $this->info('Nenhum consumo pendente.');
             }
 
-            return self::SUCCESS;
+            return $refundsFailed > 0 ? self::FAILURE : self::SUCCESS;
         }
 
         if ($dryRun) {
@@ -67,6 +72,31 @@ class CreditFlushCommand extends Command
             $this->warn("{$stuck} envio(s) sem confirmação há mais de ".CreditUsageReporter::STUCK_AFTER_MINUTES.' minutos: precisam de investigação.');
         }
 
-        return $failed > 0 ? self::FAILURE : self::SUCCESS;
+        return $failed + $refundsFailed > 0 ? self::FAILURE : self::SUCCESS;
+    }
+
+    /** Devoluções pedidas e ainda sem confirmação do Spelt. Devolve quantas falharam de novo. */
+    private function retryRefunds(CreditRefundService $refunds, bool $dryRun): int
+    {
+        $pending = $refunds->pending($this->option('account') ?: null);
+
+        if ($pending->isEmpty()) {
+            return 0;
+        }
+
+        if ($dryRun) {
+            $this->line("Devoluções de crédito a reenviar: {$pending->count()}.");
+
+            return 0;
+        }
+
+        $failed = $pending->reject(fn ($refund) => $refunds->send($refund))->count();
+        $this->info('Devoluções reenviadas: '.($pending->count() - $failed).". Falhas, que voltam no próximo ciclo: {$failed}.");
+
+        if (($stuck = $refunds->stuckCount()) > 0) {
+            $this->warn("{$stuck} devolução(ões) sem confirmação há mais de ".CreditRefundService::STUCK_AFTER_MINUTES.' minutos: o cliente foi avisado e o crédito não voltou.');
+        }
+
+        return $failed;
     }
 }

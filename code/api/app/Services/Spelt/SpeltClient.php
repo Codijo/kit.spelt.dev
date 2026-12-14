@@ -136,6 +136,34 @@ class SpeltClient
     }
 
     /**
+     * Concede um lote de créditos ao customer (External API, `credit/grant`). O Spelt emite o `credit.granted` de
+     * sempre, e o lote chega ao ledger pelo webhook. Usado na devolução de crédito (CreditRefundService).
+     *
+     * Idempotente pelo header `Idempotency-Key` (o Spelt guarda a resposta por 24 h): o retry depois de um timeout
+     * devolve o mesmo lote em vez de criar outro. `expiry_days` é obrigatório e ≥ 1.
+     */
+    public function grantCredit(string $customerId, string $creditTypeId, int $quantity, int $expiryDays, string $idempotencyKey, array $metadata = []): ?array
+    {
+        $path = 'credit/grant';
+
+        try {
+            $response = $this->http()
+                ->withHeaders(['Idempotency-Key' => $idempotencyKey])
+                ->post($this->externalUrl($path), array_filter([
+                    'customer_id' => $customerId,
+                    'credit_type_id' => $creditTypeId,
+                    'quantity' => $quantity,
+                    'expiry_days' => $expiryDays,
+                    'metadata' => $metadata ?: null,
+                ], fn ($v) => $v !== null));
+        } catch (\Throwable $e) {
+            return $this->unreachable('POST', $path, $e);
+        }
+
+        return $this->unwrap($response, 'POST', $path);
+    }
+
+    /**
      * Reporta a utilização das features de capacidade da assinatura.
      *
      * É o que permite o Spelt bloquear um downgrade que violaria o uso atual (spec §10):
