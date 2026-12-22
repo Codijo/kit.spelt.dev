@@ -393,6 +393,8 @@ Antes de escrever markup, confira se há componente:
   `x-shared.side-card` como os outros.
 - **Nada de limite no front.** Tipos aceitos, tamanho, quantidade, se o envio está ligado e se o usuário pode enviar
   vêm de `GET /api/file/attachments`. Envio indisponível fica **desabilitado com o motivo embaixo**, nunca escondido.
+- **A tela é avisada:** depois de enviar ou excluir, o cartão dispara `attachments-changed` (`{ type, ownerId }`).
+  Quem mostra o histórico do registro ouve num elemento acima dele: `@attachments-changed="reload()"`.
 - **O download passa pela API** (blob com o Bearer). Só o arquivo de uso público tem URL e miniatura.
 - ⚠️ Dentro do cartão, os nomes de estado dele (`files`, `limits`, `uploading`…) escondem os de mesmo nome da tela.
   A expressão do `owner` é avaliada ali: `deal.id` enxerga a tela; `files[0].deal_id` enxergaria a lista do cartão.

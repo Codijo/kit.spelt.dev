@@ -100,7 +100,7 @@ class AttachmentController extends Controller
             return $this->fail('Só quem administra a conta exclui este arquivo.', 403);
         }
 
-        $this->attachments->delete($attachment);
+        $this->attachments->delete($attachment, $request->user());
 
         return $this->ok(['deleted' => true]);
     }

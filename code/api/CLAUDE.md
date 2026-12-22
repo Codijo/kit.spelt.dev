@@ -578,7 +578,11 @@ Na Platform, o cartão é `<x-shared.attachments type="deal" owner="deal.id" />`
 | Sem hook de `deleting` no dono | Quem apaga o dono chama `AttachmentService::deleteFor($dono)`, à vista no service. Arquivo sumindo porque um seed apagou um model é efeito que ninguém vê. |
 
 - **Dono do arquivo:** o model usa `Traits\Concerns\HasAttachments` (só a relação `attachments()`).
-- **Regra a mais por uso** (quem pode enviar, o que acontece depois): escreva o controller do produto chamando
+- **O que acontece depois** (o arquivo no histórico do registro): ouça `Events\File\AttachmentStored` e
+  `AttachmentDeleted`. Saem dentro da transação, com o usuário, por qualquer caminho: o cartão da tela envia pela rota
+  genérica, e regra escrita só num controller do produto não valeria para ele. Ouvinte síncrono, só banco; na
+  exclusão, o dono pode não existir mais.
+- **Quem pode enviar, ou outra rota** (a API pública do produto): escreva o controller do produto chamando
   `AttachmentService::store($uso, $dono, $arquivo, $usuario)`; o controller genérico é o caminho padrão, não o único.
 - **Eliminação da conta:** `file_attachments` já está no plano do `AccountPurgeService`, e os objetos dos dois
   prefixos da conta saem depois do commit.

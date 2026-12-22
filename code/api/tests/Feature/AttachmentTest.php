@@ -2,6 +2,8 @@
 
 use App\Contracts\Storage\BucketInterface;
 use App\Enums\Type\Core\UserRole;
+use App\Events\File\AttachmentDeleted;
+use App\Events\File\AttachmentStored;
 use App\Models\Billing\Subscription;
 use App\Models\Core\Account\Account;
 use App\Models\Core\Account\User;
@@ -9,6 +11,7 @@ use App\Models\File\Attachment;
 use App\Services\File\AttachmentCatalog;
 use App\Services\File\AttachmentService;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Event;
 use Tests\Support\Storage\InMemoryBucket;
 
 /**
@@ -348,4 +351,40 @@ it('attachment:purge sem storage configurado sai sem fazer nada', function () {
     config(['storage.bucket' => null]);
 
     $this->artisan('attachment:purge')->expectsOutputToContain('nada a limpar')->assertSuccessful();
+});
+
+// ─── O aviso para o produto ─────────────────────────────────────────────────
+
+it('enviar, trocar e excluir avisam o produto, com o arquivo e quem fez', function () {
+    $heard = [];
+    Event::listen(AttachmentStored::class, function (AttachmentStored $e) use (&$heard) {
+        $heard[] = ['stored', $e->attachment->name, $e->actor?->id];
+    });
+    Event::listen(AttachmentDeleted::class, function (AttachmentDeleted $e) use (&$heard) {
+        $heard[] = ['deleted', $e->attachment->name, $e->actor?->id];
+    });
+
+    attSend('avatar', attPng('antiga.png'))->assertCreated();
+    attSend('avatar', attPng('nova.png'))->assertCreated();
+    $this->deleteJson('/api/file/attachments/'.Attachment::sole()->id)->assertOk();
+
+    expect($heard)->toBe([
+        ['stored', 'antiga.png', $this->user->id],
+        ['deleted', 'antiga.png', $this->user->id],
+        ['stored', 'nova.png', $this->user->id],
+        ['deleted', 'nova.png', $this->user->id],
+    ]);
+});
+
+it('o ouvinte que falha desfaz o envio e a exclusão: nem linha, nem objeto fora do lugar', function () {
+    attSend('document', attPdf())->assertCreated();
+    $kept = Attachment::sole();
+
+    Event::listen([AttachmentStored::class, AttachmentDeleted::class], fn () => throw new RuntimeException('histórico fora'));
+
+    attSend('document', attPdf('outra.pdf'))->assertStatus(500);
+    $this->deleteJson("/api/file/attachments/{$kept->id}")->assertStatus(500);
+
+    expect(Attachment::sole()->id)->toBe($kept->id)
+        ->and($this->bucket->keys())->toBe([$kept->path]);
 });

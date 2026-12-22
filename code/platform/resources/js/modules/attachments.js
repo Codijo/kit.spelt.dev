@@ -18,6 +18,12 @@
  * tudo chega em `GET /api/file/attachments` (`limits`, `enabled`, `can_manage`). O front não
  * fixa número nenhum — só escolhe a frase. Quem decide de verdade é a API, no envio.
  *
+ * ── O aviso para a tela ───────────────────────────────────────────────────
+ *
+ * Depois de enviar ou excluir, o cartão dispara `attachments-changed` (`{ type, ownerId }`), que
+ * sobe pela árvore. A tela que mostra algo derivado dos arquivos (o histórico do registro) ouve
+ * num elemento acima do cartão: `@attachments-changed="reload()"`.
+ *
  * ⚠️ Os nomes de estado daqui (`files`, `limits`, `uploading`…) escondem os de mesmo nome da
  * tela DENTRO do cartão. A expressão do `owner` é avaliada nesse escopo: `deal.id` enxerga a
  * tela normalmente, `files[0].owner_id` enxergaria a lista do cartão.
@@ -41,6 +47,11 @@ window.attachmentsCard = function attachmentsCard(type) {
         removingId: null,
         downloadingId: null,
         dragging: false,
+        cardElement: null,
+
+        init() {
+            this.cardElement = this.$el;
+        },
 
         /**
          * O dono dos arquivos, vindo da expressão do componente (`x-effect`).
@@ -168,6 +179,7 @@ window.attachmentsCard = function attachmentsCard(type) {
                 return false;
             }
 
+            const owner = this.ownerId;
             const body = new FormData();
             body.append('type', this.attachmentType);
             body.append('id', this.ownerId);
@@ -184,6 +196,7 @@ window.attachmentsCard = function attachmentsCard(type) {
                 });
 
                 await this.refresh({ quiet: true });
+                this.notifyChange(owner);
                 this.$store.flash.success('Arquivo enviado.');
 
                 return true;
@@ -240,17 +253,32 @@ window.attachmentsCard = function attachmentsCard(type) {
         },
 
         async remove(file) {
+            const owner = this.ownerId;
             this.removingId = file.id;
 
             try {
                 await window.axios.delete(`/api/file/attachments/${file.id}`);
                 await this.refresh({ quiet: true });
+                this.notifyChange(owner);
                 this.$store.flash.success('Arquivo excluído.');
             } catch (e) {
                 await this.fail(e, 'Não foi possível excluir o arquivo.');
             } finally {
                 this.removingId = null;
             }
+        },
+
+        /**
+         * Avisa a tela. O dono é o do começo da ação: num drawer, ele pode ter mudado no meio.
+         *
+         * Sai do cartão, e não por `$dispatch`: numa ação, o `$dispatch` parte do botão clicado, e o
+         * de excluir já saiu da página com a linha do arquivo. O evento não chegaria a ninguém.
+         */
+        notifyChange(ownerId) {
+            this.cardElement.dispatchEvent(new CustomEvent('attachments-changed', {
+                detail: { type: this.attachmentType, ownerId },
+                bubbles: true,
+            }));
         },
 
         /**

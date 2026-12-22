@@ -164,7 +164,7 @@ quatro edições em arquivo existente.
 | `config/storage.php` | |
 | `app/Contracts/Storage/BucketInterface.php` · `app/Services/Storage/S3CompatibleBucket.php` · `app/Support/Storage/ObjectContentType.php` | cliente |
 | `app/Console/Commands/Storage/CheckStorageCommand.php` | `storage:check` |
-| `app/Models/File/Attachment.php` · `app/Services/File/*` · `app/Http/Controllers/File/AttachmentController.php` · `routes/api/File/AttachmentRoute.php` · `app/Traits/Concerns/HasAttachments.php` · `app/Console/Commands/File/PurgeAttachmentsCommand.php` | Anexos |
+| `app/Models/File/Attachment.php` · `app/Services/File/*` · `app/Http/Controllers/File/AttachmentController.php` · `routes/api/File/AttachmentRoute.php` · `app/Traits/Concerns/HasAttachments.php` · `app/Events/File/*` · `app/Console/Commands/File/PurgeAttachmentsCommand.php` | Anexos |
 | `database/migrations/File/2026_12_22_000001_create_file_attachments_table.php` | |
 | `tests/Support/Storage/InMemoryBucket.php` · `tests/Unit/Storage/*` · `tests/Feature/Storage/*` · `tests/Feature/AttachmentTest.php` | testes |
 
@@ -209,7 +209,7 @@ entrega e ainda fora de produção.
 | `DEAL_FILES_DRIVER/KEY/SECRET/REGION/BUCKET/ENDPOINT/PATH_STYLE` | `STORAGE_*` (seção 2). O `DRIVER=local` de DEV sai: DEV usa o MinIO |
 | Tabela `crm_deal_files` + `DealFile` | `file_attachments` + `Attachment`, uso `deal` no catálogo com os mesmos limites (10 por Negócio, 10 MB, as extensões de hoje) |
 | `DealFileService::store/delete/orphans/deleteAccountFiles/enabled` | `AttachmentService` (as mesmas operações, com os mesmos nomes de regra) |
-| `DealFileController` e as rotas de arquivo do Negócio | `/api/file/attachments?type=deal&id={negócio}`; o que o produto faz a mais no envio (o evento no histórico do Negócio) fica num controller do produto que chama `AttachmentService::store()` |
+| `DealFileController` e as rotas de arquivo do Negócio | `/api/file/attachments?type=deal&id={negócio}`; o que o produto faz a mais (o evento no histórico do Negócio) fica num ouvinte de `AttachmentStored`/`AttachmentDeleted`, que vale para o cartão e para a API externa |
 | `crm:purge-files` | `attachment:purge` |
 | Cartão "Arquivos" da tela do Negócio | `<x-shared.attachments type="deal" owner="deal.id" />` |
 | `CrmDealFileTest` | Os casos de máquina já estão no `AttachmentTest`; ficam os do produto (histórico, API externa) com `InMemoryBucket::fake()` |

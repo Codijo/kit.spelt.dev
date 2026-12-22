@@ -3,6 +3,8 @@
 namespace App\Services\File;
 
 use App\Contracts\Storage\BucketInterface;
+use App\Events\File\AttachmentDeleted;
+use App\Events\File\AttachmentStored;
 use App\Models\Core\Account\Account;
 use App\Models\Core\Account\User;
 use App\Models\File\Attachment;
@@ -34,6 +36,11 @@ use Throwable;
  *
  * A raiz `attachments/` é do módulo. O produto que gravar outra coisa no bucket pelo `BucketInterface` usa outra raiz
  * (`private/media/…`): a limpeza de órfãos apaga, dentro desta, todo objeto que não tem linha.
+ *
+ * ── O que o produto faz a mais ────────────────────────────────────────────
+ *
+ * Guardar emite `AttachmentStored` e excluir emite `AttachmentDeleted`, dentro da transação. O produto que registra o
+ * arquivo num histórico ouve os dois, e a regra vale para o cartão da tela e para qualquer outra rota.
  */
 class AttachmentService
 {
@@ -140,7 +147,7 @@ class AttachmentService
         $attachment->url = $public ? ($result['ObjectURL'] ?? null) : null;
 
         try {
-            $replaced = DB::transaction(function () use ($type, $owner, $attachment, $max, $replaces) {
+            $replaced = DB::transaction(function () use ($type, $owner, $attachment, $max, $replaces, $actor) {
                 // A trava no dono faz dois envios simultâneos respeitarem o limite.
                 $owner->newQuery()->whereKey($owner->getKey())->lockForUpdate()->first();
 
@@ -155,9 +162,11 @@ class AttachmentService
 
                     $replaced = $existing->take($overflow);
                     Attachment::whereKey($replaced->modelKeys())->delete();
+                    $replaced->each(fn (Attachment $old) => event(new AttachmentDeleted($old, $actor)));
                 }
 
                 $attachment->save();
+                event(new AttachmentStored($attachment, $actor));
 
                 return $replaced;
             });
@@ -179,9 +188,13 @@ class AttachmentService
         return $this->storage->getObjectStream($this->bucket(), $attachment->path, true);
     }
 
-    public function delete(Attachment $attachment): void
+    public function delete(Attachment $attachment, ?User $actor = null): void
     {
-        $attachment->delete();
+        DB::transaction(function () use ($attachment, $actor) {
+            $attachment->delete();
+            event(new AttachmentDeleted($attachment, $actor));
+        });
+
         $this->forget($attachment->path);
     }
 
