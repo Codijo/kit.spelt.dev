@@ -8,6 +8,7 @@
     "require": {
         "php": "^8.2",
         "anthropic-ai/sdk": "^1.7",
+        "aws/aws-sdk-php": "^3.371",
         "guzzlehttp/guzzle": "^7.9",
         "laravel/framework": "^12.0",
         "laravel/horizon": "^5.0",

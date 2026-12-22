@@ -47,7 +47,7 @@ Roteiro em blocos, na ordem de dependência.
 
 | # | Bloco | Gate | Estado |
 |---|---|---|---|
-| 1 | Camada de storage na API: `aws/aws-sdk-php`, `config/storage.php`, `BucketInterface`, `S3CompatibleBucket`, `ObjectContentType`, bind, `storage:check`, `.env.example` | `S3CompatibleBucketTest` e `CheckStorageTest`; `storage:check` verde no MinIO de DEV | ⬜ |
+| 1 | Camada de storage na API: `aws/aws-sdk-php`, `config/storage.php`, `BucketInterface`, `S3CompatibleBucket`, `ObjectContentType`, bind, `storage:check`, `.env.example` | `S3CompatibleBucketTest` e `CheckStorageTest`; `storage:check` verde no MinIO de DEV | ✅ |
 | 2 | Módulo de Anexos na API: `file_attachments`, `AttachmentCatalog`, `AttachmentService`, rotas, `attachment:purge`, eliminação da conta | `AttachmentTest`, `AccountPurgeTest`; suíte inteira verde | ⬜ |
 | 3 | Platform: `<x-shared.attachments>` (enviar, baixar, excluir) | 👤 teste visual numa tela de exemplo | ⬜ |
 | 4 | Documentação: `docs/technical/object-storage.md`, `CLAUDE.md` da API e da Platform, `README.md`, `starter-kit.md`, onboarding do `deploy.spelt.dev` | — | ⬜ |
