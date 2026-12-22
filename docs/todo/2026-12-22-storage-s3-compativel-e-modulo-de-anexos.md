@@ -1,6 +1,6 @@
 # Storage S3 compatível (`S3CompatibleBucket` + `STORAGE_*`) e módulo de Anexos
 
-> **Data:** 2026-12-22 · **Status:** 🔄 em andamento · **Escopo:** `code/api` (`Contracts\Storage`, `Services\Storage`,
+> **Data:** 2026-12-22 · **Status:** blocos 1 a 4 concluídos em 2026-12-22; bloco 5 escrito, a executar na Fábrica de Lead · **Escopo:** `code/api` (`Contracts\Storage`, `Services\Storage`,
 > `Services\File`, `config/storage.php`, `storage:check`, eliminação da conta), `code/platform` (componente de anexos)
 > e a documentação do kit
 > **Vizinhos:** `ExportCatalog` (o molde da "máquina pronta, faltam os tipos"), `AccountPurgeService`,
@@ -49,7 +49,7 @@ Roteiro em blocos, na ordem de dependência.
 |---|---|---|---|
 | 1 | Camada de storage na API: `aws/aws-sdk-php`, `config/storage.php`, `BucketInterface`, `S3CompatibleBucket`, `ObjectContentType`, bind, `storage:check`, `.env.example` | `S3CompatibleBucketTest` e `CheckStorageTest`; `storage:check` verde no MinIO de DEV | ✅ |
 | 2 | Módulo de Anexos na API: `file_attachments`, `AttachmentCatalog`, `AttachmentService`, rotas, `attachment:purge`, eliminação da conta | `AttachmentTest`, `AccountPurgeTest`; suíte inteira verde | ✅ |
-| 3 | Platform: `<x-shared.attachments>` (enviar, baixar, excluir) | 👤 teste visual numa tela de exemplo | 🔄 escrito, `composer test` verde e API exercitada por HTTP em DEV; falta o teste visual em `/dev/attachments` |
+| 3 | Platform: `<x-shared.attachments>` (enviar, baixar, excluir) | 👤 teste visual numa tela de exemplo | ✅ `composer test` verde, API exercitada por HTTP em DEV e tela `/dev/attachments` aprovada pelo Otávio em 2026-12-22 |
 | 4 | Documentação: `docs/technical/object-storage.md`, `CLAUDE.md` da API e da Platform, `README.md`, `starter-kit.md`, onboarding do `deploy.spelt.dev` | — | ✅ |
 | 5 | Roteiro de adoção para produto derivado, com a Fábrica de Lead como primeiro caso | 👤 a Fábrica roda o roteiro | 🔄 escrito (`object-storage.md` §6 e a tarefa no repositório da Fábrica); falta executar lá |
 
