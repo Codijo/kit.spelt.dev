@@ -158,16 +158,15 @@ it('no teto, cap_reached e nada vai ao Spelt', function () {
 
 it('o teto do anual conta por mês da franquia e volta no mês seguinte', function () {
     refundSpelt();
-    // Renovação daqui a 11 meses e 10 dias: o mês corrente da franquia termina em 10 dias.
-    $renewal = now()->addMonthsNoOverflow(11)->addDays(10);
-    $account = refundAccount('pro', $renewal);
+    // Data fixa: a renovação é no dia 29, e o mês corrente da franquia termina no fim de fevereiro.
+    $this->travelTo(Carbon::parse('2027-02-19 12:00:00'));
+    $account = refundAccount('pro', Carbon::parse('2028-01-29 12:00:00'));
     $refunds = app(CreditRefundService::class);
 
     [$start, $end] = $refunds->cycle($account);
 
-    expect($end->toDateString())->toBe($renewal->copy()->subMonthsNoOverflow(11)->toDateString())
-        ->and($start->toDateString())->toBe($end->copy()->subMonthNoOverflow()->toDateString())
-        ->and(now()->between($start, $end))->toBeTrue();
+    expect($start->toDateTimeString())->toBe('2027-01-29 12:00:00')
+        ->and($end->toDateTimeString())->toBe('2027-02-28 12:00:00');
 
     expect($refunds->request($account, 'service_failure', 'job:1', 10))->toBe(CreditRefundOutcome::REQUESTED)
         ->and($refunds->request($account, 'service_failure', 'job:2'))->toBe(CreditRefundOutcome::CAP_REACHED);
