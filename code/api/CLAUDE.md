@@ -584,6 +584,9 @@ Na Platform, o cartão é `<x-shared.attachments type="deal" owner="deal.id" />`
   prefixos da conta saem depois do commit.
 - **Arquivo grande:** o envio lê o arquivo inteiro na memória (`putObject`). O teto é o `max_kilobytes` do uso e o
   limite de upload do PHP e do nginx. Para vídeo e afins, o contrato tem multipart com URL pré-assinada por parte.
+- **Usos de exemplo:** só em `local`, o catálogo traz `example_document`, `example_avatar` e `example_contract`
+  (`AttachmentCatalog::examples()`), que sustentam a tela `/dev/attachments` da Platform. Apague o método quando
+  declarar o primeiro uso de verdade.
 - Testes: `tests/Feature/AttachmentTest.php` (usos de mentira com `AttachmentCatalog::fake()` + `InMemoryBucket`).
 
 ---

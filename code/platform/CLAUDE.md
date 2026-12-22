@@ -70,7 +70,7 @@ app/
   Http/Controllers/Auth/{SsoController,LogoutController,DevLoginController}
   Http/Controllers/DashboardController.php
 resources/
-  js/{app,bootstrap}.js · js/modules/{axios,alpine}.js
+  js/{app,bootstrap}.js · js/modules/{axios,alpine,helpers,attachments}.js
   js/stores/me.js        # store global: carrega /me UMA vez (identidade + gating + créditos)
   views/layouts/{guard,public}.blade.php
   views/layouts/partials/{app_bootstrap,sidebar,header}.blade.php   # a SHELL
@@ -159,4 +159,11 @@ primeira tela de produto**. Duas coisas pedem manutenção conforme o produto cr
 - ✅ **Exportação** (2026-09-06): tela de Exportações com acompanhamento até "Pronto",
   `x-shared.export-button` levando os filtros da listagem, e download autenticado. A máquina
   (fila, prazo, expurgo) fica na API — ver o `CLAUDE.md` de lá.
+- ✅ **Anexos** (2026-12-22): `<x-shared.attachments type="deal" owner="deal.id" />` lista, envia (botão ou
+  arrastando, com progresso), baixa e exclui os arquivos de um registro. O cartão cria o próprio escopo
+  (`js/modules/attachments.js`, global como os helpers) e recarrega quando o dono muda; a tela só diz quem é o dono.
+  Limites, tipos aceitos, envio ligado ou não e permissão vêm da API (`GET /api/file/attachments`): indisponível
+  fica desabilitado com o motivo. O uso é declarado no `AttachmentCatalog` da API — ver o `CLAUDE.md` de lá e o
+  `DESIGN.md` §10. Tela de exemplo, só em desenvolvimento: `/dev/attachments?type=<uso>&id=<dono>` (404 fora de
+  `local`; apague `routes/web/Dev.php` e `views/web/dev` quando a primeira tela do produto usar o cartão).
 - ⬜ Próximo: telas de valor do produto (na cópia do kit), seguindo o `DESIGN.md`.

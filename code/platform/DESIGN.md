@@ -373,8 +373,31 @@ Antes de escrever markup, confira se há componente:
 | `x-shared.side-card` / `side-action` / `side-info` / `side-copy` | a coluna da direita |
 | `x-shared.pagination` | rodapé de listagem: "41-50 de 90" + números — ver §9 |
 | `x-shared.export-button` | botão "Exportar" com os filtros da tela; a tela expõe `exportFilters()` |
+| `x-shared.attachments` | cartão de arquivos de um registro: lista, envia, baixa e exclui — ver "Anexos" abaixo |
 | `x-form.relation-select` | vínculo N:N com busca e chips (tags, itens de catálogo) |
 | `x-form.relation-select-one` | vínculo 1:1 com busca (FK no próprio registro) |
+
+### Anexos: `<x-shared.attachments>`
+
+```blade
+<x-shared.attachments type="deal" owner="deal.id" />
+```
+
+- **`type`** é a entrada do `AttachmentCatalog` na API (é lá que o produto declara onde aceita arquivo);
+  **`owner`** é uma expressão Alpine com o id do dono, avaliada no escopo da tela. Opcionais: `title`, `subtitle`,
+  `empty` (a frase do cartão vazio) e `bare` (só o corpo, sem a moldura).
+- **Não há método a escrever nem mixin a espalhar.** Ao contrário dos `relation-select`, este componente **cria o
+  próprio escopo** (`attachmentsCard`, em `resources/js/modules/attachments.js`) e recarrega sozinho quando o dono
+  muda: serve à tela que busca o registro depois do primeiro paint e ao drawer que troca de linha.
+- **Onde vai:** na coluna da direita do detalhe, depois de Controles e Informações, ou dentro do drawer. É um
+  `x-shared.side-card` como os outros.
+- **Nada de limite no front.** Tipos aceitos, tamanho, quantidade, se o envio está ligado e se o usuário pode enviar
+  vêm de `GET /api/file/attachments`. Envio indisponível fica **desabilitado com o motivo embaixo**, nunca escondido.
+- **O download passa pela API** (blob com o Bearer). Só o arquivo de uso público tem URL e miniatura.
+- ⚠️ Dentro do cartão, os nomes de estado dele (`files`, `limits`, `uploading`…) escondem os de mesmo nome da tela.
+  A expressão do `owner` é avaliada ali: `deal.id` enxerga a tela; `files[0].deal_id` enxergaria a lista do cartão.
+  E ela vai dentro de um atributo com aspas duplas: use aspas simples na expressão.
+- Para ver e testar sem tela de produto: `/dev/attachments?type=<uso>&id=<dono>` (só em desenvolvimento).
 
 > Os dois `relation-select` **não criam `x-data` próprio**: operam no escopo do componente
 > da tela e recebem NOMES de variáveis e métodos Alpine como props. Quando a mesma tela usa
@@ -387,7 +410,7 @@ E os globais:
   `window.confirm()`.** Ação destrutiva SEMPRE passa por aqui.
 - **`$store.me`** — identidade, plano, entitlements, saldo, `managePortal(target)`.
 - **`x-mask`** (plugin registrado) — máscara de input: `x-mask="99.999.999/9999-99"`.
-- **`copyText`**, **`formatDate`**, **`formatDateTime`**, **`formatPhone`**
+- **`copyText`**, **`formatDate`**, **`formatDateTime`**, **`formatPhone`**, **`formatBytes`**
   (`js/modules/helpers.js`) — globais de propósito: os componentes recebem expressões como
   string, avaliadas no escopo do Alpine.
 - **`paginated()`** e **`pageWindow()`** (mesmo arquivo) — a paginação da §9.
@@ -407,6 +430,8 @@ E os globais:
 - [ ] Excluir via `$store.confirm`
 - [ ] Listagem com `...window.paginated()` + `<x-shared.pagination>`, e filtros em `reload()`
 - [ ] Se a listagem é exportável: `<x-shared.export-button>` + `exportFilters()` no componente
+- [ ] Se o registro aceita arquivo: `<x-shared.attachments type="…" owner="…" />` na coluna da direita, com o uso
+      declarado no `AttachmentCatalog` da API
 - [ ] Item adicionado em `$sections` da sidebar
 - [ ] Texto em português, comentário em português, código em inglês
 

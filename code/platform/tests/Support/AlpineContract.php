@@ -39,6 +39,7 @@ final class AlpineContract
      * @var array<string,array<int,string>>
      */
     public const EXPRESSION_PROPS = [
+        'shared.attachments' => ['owner'],
         'shared.export-button' => ['filters'],
         'shared.panel' => ['show'],
         'shared.side-action' => ['labelExpr', 'subtitleExpr', 'action', 'href', 'enabled', 'reason'],

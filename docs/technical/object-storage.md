@@ -178,8 +178,13 @@ quatro edições em arquivo existente.
 | `.env.example` | o bloco `STORAGE_*` |
 | `tests/Feature/AccountPurgeTest.php` | os anexos na conta de teste (o teste de schema já cobra a tabela nova) |
 
-Da Platform: `resources/views/components/shared/attachments.blade.php` e o JS que ele declara (ver o `CLAUDE.md` da
-Platform).
+Da Platform (`code/platform`):
+
+| Copiar inteiro | Editar |
+|---|---|
+| `resources/views/components/shared/attachments.blade.php` · `resources/views/components/shared/_attachments_body.blade.php` · `resources/js/modules/attachments.js` | `resources/js/bootstrap.js` (o import do módulo, antes do Alpine) · `resources/js/modules/helpers.js` (`formatBytes`) · `tests/Support/AlpineContract.php` (`'shared.attachments' => ['owner']` em `EXPRESSION_PROPS`) · `tests/Feature/AlpineContractTest.php` (o módulo em `globalScripts()`) |
+
+A tela de exemplo (`/dev/attachments`) e os usos `example_*` da API não vão para o produto que já tem tela própria.
 
 ### 6.2 Declarar os usos
 

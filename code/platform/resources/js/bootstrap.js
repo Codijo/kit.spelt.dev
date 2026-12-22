@@ -3,5 +3,8 @@
 // direto nas expressões, avaliadas no escopo global.
 import './modules/axios';
 import './modules/helpers';
+// O cartão de anexos (<x-shared.attachments>): global como os helpers, porque o `x-data` do
+// componente é uma expressão avaliada no escopo global. Também antes do alpine.
+import './modules/attachments';
 import 'flowbite';
 import './modules/alpine';

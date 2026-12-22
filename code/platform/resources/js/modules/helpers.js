@@ -61,6 +61,23 @@ window.formatDate = function formatDate(value) {
 };
 
 /**
+ * Tamanho de arquivo legível: 120 KB, 1,5 MB.
+ *
+ * Vírgula decimal e uma casa só quando ela diz alguma coisa: "10 MB", não "10,0 MB". Vazio e
+ * zero viram string vazia, como as datas — quem mostra decide o que pôr no lugar.
+ */
+window.formatBytes = function formatBytes(bytes) {
+    const size = Number(bytes) || 0;
+    if (size <= 0) return '';
+    if (size < 1024) return `${size} B`;
+    if (size < 1048576) return `${Math.round(size / 1024)} KB`;
+
+    const megabytes = size / 1048576;
+
+    return `${megabytes.toFixed(megabytes < 10 && megabytes % 1 !== 0 ? 1 : 0).replace('.', ',')} MB`;
+};
+
+/**
  * Telefone brasileiro legível: (48) 3327-1166.
  *
  * O SDR lê o número para discar; a sequência crua de dígitos obriga a contar as casas. Só

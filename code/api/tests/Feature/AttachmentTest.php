@@ -73,6 +73,16 @@ it('o catálogo nasce vazio: o kit traz a máquina, o produto traz os usos', fun
     expect(AttachmentCatalog::all())->toBe([]);
 });
 
+it('os usos de exemplo só existem em local: produção não ganha uso que ninguém declarou', function (string $environment, array $expected) {
+    AttachmentCatalog::restore();
+    app()->detectEnvironment(fn () => $environment);
+
+    expect(array_keys(AttachmentCatalog::all()))->toBe($expected);
+})->with([
+    'local' => ['local', ['example_document', 'example_avatar', 'example_contract']],
+    'production' => ['production', []],
+]);
+
 // ─── Envio ──────────────────────────────────────────────────────────────────
 
 it('enviar grava o objeto privado no bucket e a linha, com a chave levando id e nunca o nome', function () {

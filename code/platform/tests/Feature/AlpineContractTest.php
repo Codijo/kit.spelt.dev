@@ -16,7 +16,7 @@ beforeEach(function () {
 /** Sempre carregados: o `app.js` os inclui em toda página. */
 function globalScripts(): array
 {
-    return ['resources/js/modules/helpers.js'];
+    return ['resources/js/modules/helpers.js', 'resources/js/modules/attachments.js'];
 }
 
 /**

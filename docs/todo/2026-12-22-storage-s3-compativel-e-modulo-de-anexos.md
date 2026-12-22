@@ -49,8 +49,8 @@ Roteiro em blocos, na ordem de dependência.
 |---|---|---|---|
 | 1 | Camada de storage na API: `aws/aws-sdk-php`, `config/storage.php`, `BucketInterface`, `S3CompatibleBucket`, `ObjectContentType`, bind, `storage:check`, `.env.example` | `S3CompatibleBucketTest` e `CheckStorageTest`; `storage:check` verde no MinIO de DEV | ✅ |
 | 2 | Módulo de Anexos na API: `file_attachments`, `AttachmentCatalog`, `AttachmentService`, rotas, `attachment:purge`, eliminação da conta | `AttachmentTest`, `AccountPurgeTest`; suíte inteira verde | ✅ |
-| 3 | Platform: `<x-shared.attachments>` (enviar, baixar, excluir) | 👤 teste visual numa tela de exemplo | ⬜ |
-| 4 | Documentação: `docs/technical/object-storage.md`, `CLAUDE.md` da API e da Platform, `README.md`, `starter-kit.md`, onboarding do `deploy.spelt.dev` | — | ✅ (o `CLAUDE.md` da Platform entra com o bloco 3) |
+| 3 | Platform: `<x-shared.attachments>` (enviar, baixar, excluir) | 👤 teste visual numa tela de exemplo | 🔄 escrito, `composer test` verde e API exercitada por HTTP em DEV; falta o teste visual em `/dev/attachments` |
+| 4 | Documentação: `docs/technical/object-storage.md`, `CLAUDE.md` da API e da Platform, `README.md`, `starter-kit.md`, onboarding do `deploy.spelt.dev` | — | ✅ |
 | 5 | Roteiro de adoção para produto derivado, com a Fábrica de Lead como primeiro caso | 👤 a Fábrica roda o roteiro | 🔄 escrito (`object-storage.md` §6 e a tarefa no repositório da Fábrica); falta executar lá |
 
 ### Bloco 1 — camada de storage
@@ -93,8 +93,14 @@ O produto declara **onde** aceita arquivo; o kit entrega o resto.
 
 ### Bloco 3 — Platform
 
-`<x-shared.attachments type="deal" :id="..." />`: lista, envio com progresso, download e exclusão com confirmação;
-limites e tipos aceitos vêm da API (`AttachmentCatalog::forUi()`).
+`<x-shared.attachments type="deal" owner="deal.id" />` (`owner` é uma expressão Alpine que devolve o id do dono):
+lista, envio com progresso pelo botão ou arrastando, download e exclusão com confirmação; limites e tipos aceitos vêm
+da API (`AttachmentCatalog::forUi()`). Envio indisponível (sem bucket, sem permissão, no limite) fica desabilitado
+com o motivo. O comportamento mora em `resources/js/modules/attachments.js`, global, e o cartão cria o próprio
+escopo: a tela não escreve método nenhum.
+
+Tela de exemplo, só em `local`: `/dev/attachments`, com três usos que a API traz também só em `local`
+(`AttachmentCatalog::examples()`). O produto derivado apaga as duas coisas quando tiver a primeira tela de verdade.
 
 ### Bloco 5 — adoção num produto derivado
 

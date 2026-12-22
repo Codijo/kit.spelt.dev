@@ -102,6 +102,46 @@ it('cada tela renderiza um componente Alpine que existe', function () {
     expect($unknown)->toBe([]);
 });
 
+/**
+ * As telas de exemplo (`/dev/*`) existem para o desenvolvimento e não podem chegar ao cliente.
+ *
+ * Elas entram na fumaça acima porque `testing` é liberado no controller; aqui é o outro lado:
+ * com sessão válida e em produção, a rota responde como se não existisse.
+ */
+it('tela de exemplo não existe em produção', function () {
+    app()->detectEnvironment(fn () => 'production');
+
+    $this->withCookie(TokenCookie::NAME, 'sessao-de-teste')
+        ->get('/dev/attachments?type=deal&id=1')
+        ->assertNotFound();
+});
+
+/**
+ * A fumaça acima abre a tela de exemplo sem query, e sem query o cartão não é desenhado.
+ * Aqui ele é: pega o componente que não compila, e trava o que a URL consegue pôr dentro de
+ * uma expressão Alpine.
+ */
+it('a tela de exemplo desenha o cartão de anexos com o uso e o dono da URL', function () {
+    $html = $this->withCookie(TokenCookie::NAME, 'sessao-de-teste')
+        ->get('/dev/attachments?type=deal&id=01JABCDEF')
+        ->assertOk()
+        ->getContent();
+
+    // Duas instâncias: a da coluna da direita e a `bare`, dentro do drawer.
+    expect(substr_count($html, "x-data=\"attachmentsCard('deal')\""))->toBe(2)
+        ->and(substr_count($html, 'x-effect="setOwner(appliedOwnerId)"'))->toBe(2)
+        ->and($html)->toContain("x-data=\"attachmentsDemo('01JABCDEF')\"");
+
+    // O que não é caractere de chave de catálogo ou de id é descartado antes de virar expressão.
+    $dirty = $this->withCookie(TokenCookie::NAME, 'sessao-de-teste')
+        ->get("/dev/attachments?type=deal');alert(1)//&id=1")
+        ->assertOk()
+        ->getContent();
+
+    expect($dirty)->toContain("x-data=\"attachmentsCard('dealalert1')\"")
+        ->and($dirty)->not->toContain('alert(1)');
+});
+
 it('o login abre sem sessão', function () {
     $this->get(route('landing'))->assertOk();
 });

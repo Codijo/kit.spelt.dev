@@ -2,6 +2,8 @@
 
 namespace App\Services\File;
 
+use App\Models\Core\Account\Account;
+use App\Models\Core\Account\User;
 use LogicException;
 
 /**
@@ -79,6 +81,42 @@ class AttachmentCatalog
     {
         return self::$fake ?? [
             // Os usos do seu produto entram aqui. Ver o exemplo no topo desta classe.
+
+            ...self::examples(),
+        ];
+    }
+
+    /**
+     * EXEMPLO — o produto apaga este método (e a linha acima) quando declarar o primeiro uso de verdade.
+     *
+     * Três usos sobre os models que o kit tem, só em `local`: sustentam a tela de exemplo da Platform
+     * (`/dev/attachments`), que existe para o cartão ser visto antes de haver tela de produto. Fora de `local`
+     * devolve vazio: em produção e na suíte o catálogo do kit continua sem uso nenhum.
+     *
+     * @return array<string, array<string,mixed>>
+     */
+    private static function examples(): array
+    {
+        if (! app()->isLocal()) {
+            return [];
+        }
+
+        return [
+            // Privado, vários por dono: o caso do PDF num Negócio.
+            'example_document' => [
+                'label' => 'Documentos (exemplo)', 'model' => User::class, 'public' => false,
+                'max_files' => 3, 'max_kilobytes' => 5120, 'extensions' => ['pdf', 'png', 'jpg', 'jpeg'],
+            ],
+            // Público, um por dono, o novo tira o antigo: avatar, logo.
+            'example_avatar' => [
+                'label' => 'Foto (exemplo)', 'model' => User::class, 'public' => true,
+                'max_files' => 1, 'replace' => true, 'max_kilobytes' => 2048, 'extensions' => ['png', 'jpg', 'jpeg', 'webp'],
+            ],
+            // Da conta, só de quem a administra.
+            'example_contract' => [
+                'label' => 'Contrato (exemplo)', 'model' => Account::class, 'public' => false, 'admin_only' => true,
+                'max_files' => 1, 'max_kilobytes' => 5120, 'extensions' => ['pdf'],
+            ],
         ];
     }
 
