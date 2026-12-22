@@ -92,6 +92,7 @@ Aqui essa regra já está escrita — e o que fica fora do seu código é operad
 | **Volta ao portal** | `Spelt\PortalController` | O usuário vai ver fatura e trocar de plano no portal do Spelt, com a sua marca, e volta. |
 | **Provisionamento** | `ProductProvisioner` | O ponto onde *o seu produto* entra: o que criar quando alguém assina, o que desligar quando cancela. É o hook que você implementa. |
 | **Desenvolver sem conta** | `dev:token` | Conta, assinatura e login funcionando na sua máquina, sem cadastro em lugar nenhum. |
+| **Arquivos do cliente** | `AttachmentCatalog` · `BucketInterface` · `storage:check` | Envio, download e exclusão de arquivo em bucket S3 (MinIO em DEV, DigitalOcean Spaces ou AWS em produção). Você declara onde o produto aceita arquivo; limite, isolamento por conta, limpeza e eliminação de dados já vêm prontos. |
 | **Catálogo de planos** | `spelt:catalog:sync` · `config/spelt-catalog.php` | Categoria, créditos, features e planos criados no Spelt a partir de um arquivo, em DEV e em produção. Rodar de novo não duplica nem desfaz o que você editou na tela do Spelt. |
 
 ### Operado pelo Spelt, fora do seu código

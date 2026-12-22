@@ -95,6 +95,18 @@ it('falha quando o objeto público não abre pela URL gravada, e diz o que confe
     'sem ACL (AWS)' => [false, '/public.txt. Com STORAGE_ACL=false o público vem de policy: o bucket libera a leitura de `public/*`?'],
 ]);
 
+it('--skip-public passa sem leitura pública no bucket: o produto em que todo arquivo é privado', function () {
+    $bucket = cstBucket();
+    cstInternet($bucket, fn () => false);
+
+    $this->artisan('storage:check', ['--skip-public' => true])
+        ->expectsOutputToContain('PULADO Envio público')
+        ->expectsOutputToContain('OK    Listagem')
+        ->assertSuccessful();
+
+    expect($bucket->keys())->toBe([]);
+});
+
 it('erro do provedor sai como causa, não como a resposta crua, e a sonda para no primeiro envio', function (string $raw, string $cause) {
     $bucket = cstBucket();
     $bucket->failNextPut('Error executing "PutObject" on "https://produto.nyc3…"; <Error><Code>'.$raw.'</Code><Message>…</Message></Error>');

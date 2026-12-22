@@ -33,7 +33,8 @@ use Illuminate\Support\Str;
 class CheckStorageCommand extends Command
 {
     protected $signature = 'storage:check
-        {--create : Cria o bucket se ele não existir, com leitura pública só do prefixo public/ (ambiente novo de DEV)}';
+        {--create : Cria o bucket se ele não existir, com leitura pública só do prefixo public/ (ambiente novo de DEV)}
+        {--skip-public : Pula o envio público, para o produto em que todo uso do AttachmentCatalog é privado}';
 
     protected $description = 'Confere a configuração do storage de objetos e faz envio, leitura, listagem e exclusão de um objeto de sonda no bucket.';
 
@@ -78,7 +79,9 @@ class CheckStorageCommand extends Command
             return self::FAILURE;
         }
 
-        return $this->probe($storage, $bucket, (bool) ($config['acl'] ?? true)) ? self::SUCCESS : self::FAILURE;
+        return $this->probe($storage, $bucket, (bool) ($config['acl'] ?? true), (bool) $this->option('skip-public'))
+            ? self::SUCCESS
+            : self::FAILURE;
     }
 
     /**
@@ -152,7 +155,7 @@ class CheckStorageCommand extends Command
         return true;
     }
 
-    private function probe(BucketInterface $storage, string $bucket, bool $acl): bool
+    private function probe(BucketInterface $storage, string $bucket, bool $acl, bool $skipPublic): bool
     {
         $run = strtolower((string) Str::ulid());
         $privateKey = BucketInterface::PRIVATE_PREFIX.self::PROBE_DIR."/{$run}/private.txt";
@@ -198,7 +201,11 @@ class CheckStorageCommand extends Command
                     : null;
             });
 
-            $ok = $ok && $this->step('Envio público aberto pela URL gravada', function () use ($storage, $bucket, $publicKey, $body, $acl) {
+            if ($skipPublic) {
+                $this->line('PULADO Envio público aberto pela URL gravada (--skip-public)');
+            }
+
+            $ok = $ok && ($skipPublic || $this->step('Envio público aberto pela URL gravada', function () use ($storage, $bucket, $publicKey, $body, $acl) {
                 $result = $storage->putObject($bucket, $publicKey, $body, 'public-read');
 
                 if (! is_array($result)) {
@@ -215,7 +222,7 @@ class CheckStorageCommand extends Command
                     ? 'O provedor aceita ACL `public-read`? No MinIO, o bucket tem a policy de `public/*` (`storage:check --create`)?'
                     : 'Com STORAGE_ACL=false o público vem de policy: o bucket libera a leitura de `public/*`?')
                     .' A STORAGE_PUBLIC_URL aponta para este bucket?';
-            });
+            }));
 
             $ok = $ok && $this->step('Listagem', function () use ($storage, $bucket, $run, $privateKey) {
                 $prefix = BucketInterface::PRIVATE_PREFIX.self::PROBE_DIR."/{$run}/";

@@ -525,7 +525,7 @@ produção.** Spec, tabela de envs por provedor, policy da AWS e o roteiro de ad
   recusa bucket vazio e endpoint com o bucket no host antes de chamar o provedor, e faz a sonda: envio privado,
   leitura, URL pré-assinada, **privado recusado sem assinatura** (acusa bucket inteiro público), envio público aberto
   pela URL gravada, listagem e exclusão. Ambiente novo de DEV: `storage:check --create` (cria o bucket com leitura
-  pública só de `public/*`; em produção se recusa).
+  pública só de `public/*`; em produção se recusa). Produto em que todo uso é privado: `storage:check --skip-public`.
 - **Credencial própria:** `STORAGE_KEY`/`STORAGE_SECRET`. Não reaproveite a `AWS_*` de outro serviço.
 - **Sem `STORAGE_BUCKET`** o produto sobe normalmente e o envio de arquivo fica desligado, com o motivo na tela.
   Web, worker e scheduler precisam das mesmas chaves.

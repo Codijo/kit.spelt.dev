@@ -137,7 +137,7 @@ Ao criar um produto novo (ex.: `webhooks.io`), copia-se o par e renomeia para `c
 | Auth | Sanctum (token) — **um guard só** (`api`), **SSO-only** (sem senha), sem `tenant.type` |
 | Tenancy leve | `Scope` reduzido → `scopeForCurrentAccount()`; `Authorization` reduzido → `injectAccountId()`, `ensureAccountOwnership()` |
 | Convenções | Padrão de resposta JSON (200/201/400/404/422/500), shape do `LengthAwarePaginator` |
-| Storage | Contrato `BucketInterface` (S3/DO switch por `.env`) — igual ao Spelt |
+| Storage | Contrato `BucketInterface` com um cliente só para todo provedor S3 (`S3CompatibleBucket`, envs `STORAGE_*`, `storage:check`), trazido do Spelt em 2026-12-22, e o módulo de Anexos por cima. Ver `docs/technical/object-storage.md` |
 | Observabilidade | Activity log simplificado |
 
 ### 6.2 Corta (fica no Spelt)

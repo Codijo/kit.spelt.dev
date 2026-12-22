@@ -50,8 +50,8 @@ Roteiro em blocos, na ordem de dependência.
 | 1 | Camada de storage na API: `aws/aws-sdk-php`, `config/storage.php`, `BucketInterface`, `S3CompatibleBucket`, `ObjectContentType`, bind, `storage:check`, `.env.example` | `S3CompatibleBucketTest` e `CheckStorageTest`; `storage:check` verde no MinIO de DEV | ✅ |
 | 2 | Módulo de Anexos na API: `file_attachments`, `AttachmentCatalog`, `AttachmentService`, rotas, `attachment:purge`, eliminação da conta | `AttachmentTest`, `AccountPurgeTest`; suíte inteira verde | ✅ |
 | 3 | Platform: `<x-shared.attachments>` (enviar, baixar, excluir) | 👤 teste visual numa tela de exemplo | ⬜ |
-| 4 | Documentação: `docs/technical/object-storage.md`, `CLAUDE.md` da API e da Platform, `README.md`, `starter-kit.md`, onboarding do `deploy.spelt.dev` | — | ⬜ |
-| 5 | Roteiro de adoção para produto derivado, com a Fábrica de Lead como primeiro caso | 👤 a Fábrica roda o roteiro | ⬜ |
+| 4 | Documentação: `docs/technical/object-storage.md`, `CLAUDE.md` da API e da Platform, `README.md`, `starter-kit.md`, onboarding do `deploy.spelt.dev` | — | ✅ (o `CLAUDE.md` da Platform entra com o bloco 3) |
+| 5 | Roteiro de adoção para produto derivado, com a Fábrica de Lead como primeiro caso | 👤 a Fábrica roda o roteiro | 🔄 escrito (`object-storage.md` §6 e a tarefa no repositório da Fábrica); falta executar lá |
 
 ### Bloco 1 — camada de storage
 
@@ -62,6 +62,7 @@ Roteiro em blocos, na ordem de dependência.
   envio público vai em `public/_storage-check/` e há um passo a mais: o objeto **privado** tem de responder recusa
   quando aberto sem assinatura. É o que acusa bucket inteiro público.
 - `storage:check --create` (só fora de produção): cria o bucket e a policy de leitura de `public/*`.
+- `storage:check --skip-public`: para o produto em que todo uso é privado e o bucket não tem leitura pública.
 - Credencial própria: `STORAGE_KEY`/`STORAGE_SECRET`, nunca as `AWS_*` de outro serviço.
 
 ### Bloco 2 — módulo de Anexos
