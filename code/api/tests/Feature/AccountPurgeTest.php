@@ -7,13 +7,18 @@ use App\Models\Billing\Subscription;
 use App\Models\Core\Account\Account;
 use App\Models\Core\Account\User;
 use App\Models\Export\Export;
+use App\Models\File\Attachment;
 use App\Services\Billing\CreditService;
 use App\Services\Core\Account\AccountPurgeService;
 use App\Services\Export\ExportCatalog;
+use App\Services\File\AttachmentCatalog;
+use App\Services\File\AttachmentService;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\Export\StubExporter;
+use Tests\Support\Storage\InMemoryBucket;
 
 /**
  * Eliminação dos dados de uso depois do cancelamento. O prazo é configurável
@@ -25,11 +30,20 @@ beforeEach(function () {
     ExportCatalog::fake([
         'stub' => ['label' => 'Usuários', 'exporter' => StubExporter::class, 'formats' => ExportCatalog::FORMATS, 'ttl_days' => 7],
     ]);
+
+    $this->bucket = InMemoryBucket::fake();
+    AttachmentCatalog::fake([
+        'document' => ['label' => 'Documentos', 'model' => User::class, 'public' => false, 'extensions' => ['pdf']],
+        'avatar' => ['label' => 'Foto', 'model' => User::class, 'public' => true, 'extensions' => ['png']],
+    ]);
 });
 
-afterEach(fn () => ExportCatalog::restore());
+afterEach(function () {
+    ExportCatalog::restore();
+    AttachmentCatalog::restore();
+});
 
-/** Uma conta com tudo o que o kit guarda de um cliente: usuário, token, exportação, log de IA e crédito. */
+/** Uma conta com tudo o que o kit guarda de um cliente: usuário, token, exportação, anexos, log de IA e crédito. */
 function usedAccount(): Account
 {
     $account = Account::factory()->create();
@@ -39,6 +53,10 @@ function usedAccount(): Account
 
     test()->actingAs($user, 'api');
     test()->postJson('/api/export/exports', ['type' => 'stub', 'format' => 'csv'])->assertCreated();
+
+    // Um anexo privado e um público: os dois prefixos da conta no bucket.
+    app(AttachmentService::class)->store('document', $user, UploadedFile::fake()->create('contrato.pdf', 10, 'application/pdf'), $user);
+    app(AttachmentService::class)->store('avatar', $user, UploadedFile::fake()->create('foto.png', 10, 'image/png'), $user);
 
     AiUsageLog::create(['account_id' => $account->id, 'user_id' => $user->id, 'driver' => 'fake', 'provider' => 'fake', 'model' => 'fake', 'action' => 'test']);
 
@@ -77,19 +95,24 @@ it('91 dias depois do cancelamento, sai tudo o que o cliente criou; a conta, a a
         ->and($result['removed'])->toBe($before)
         ->and(array_sum(app(AccountPurgeService::class)->inventory($account)))->toBe(0)
         ->and($before['exports'])->toBe(1)
+        ->and($before['file_attachments'])->toBe(2)
         ->and($before['personal_access_tokens'])->toBe(1)
         ->and($before['ai_usage_logs'])->toBe(1)
         ->and($before['core_account_users'])->toBe(1)
         // O arquivo da exportação sai junto com a linha.
         ->and($file)->not->toBeNull()
         ->and(Storage::disk(ExportCatalog::DISK)->exists($file))->toBeFalse()
+        // Os anexos saem do bucket pelos dois prefixos da conta, e os da outra conta ficam.
+        ->and(collect($this->bucket->keys())->filter(fn (string $key) => str_contains($key, "/{$account->id}/"))->all())->toBe([])
+        ->and($this->bucket->keys())->toEqualCanonicalizing(Attachment::where('account_id', $other->id)->pluck('path')->all())
+        ->and($this->bucket->keys())->toHaveCount(2)
         // Fica: a conta (vínculo com o Spelt), a assinatura e o histórico de crédito, zerado.
         ->and(Account::find($account->id)->purged_at)->not->toBeNull()
         ->and(Subscription::where('account_id', $account->id)->exists())->toBeTrue()
         ->and(CreditLedger::where('account_id', $account->id)->count())->toBe(3)
         ->and(app(CreditService::class)->ledgerBalance($account))->toBe(0)
         // Isolamento: a outra conta não perde nada.
-        ->and(array_sum(app(AccountPurgeService::class)->inventory($other)))->toBe(4)
+        ->and(array_sum(app(AccountPurgeService::class)->inventory($other)))->toBe(6)
         ->and(Storage::disk(ExportCatalog::DISK)->exists(Export::where('account_id', $other->id)->value('file_path')))->toBeTrue();
 });
 

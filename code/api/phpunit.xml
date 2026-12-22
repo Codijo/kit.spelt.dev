@@ -28,6 +28,11 @@
         <env name="SESSION_DRIVER" value="array"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
+        <!-- Storage desligado: o .env de DEV aponta para o MinIO de verdade. O teste que precisa de bucket chama
+             Tests\Support\Storage\InMemoryBucket::fake(); os demais enxergam o envio de arquivo indisponível. -->
+        <env name="STORAGE_BUCKET" value="" force="true"/>
+        <env name="STORAGE_KEY" value="" force="true"/>
+        <env name="STORAGE_SECRET" value="" force="true"/>
         <env name="SPELT_API_URL" value="https://api.spelt.test"/>
         <env name="SPELT_WEBHOOK_SECRET" value="test-secret"/>
     </php>

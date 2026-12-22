@@ -84,8 +84,8 @@ domínio; Controllers, Services, Requests, Jobs e traits seguem a MESMA cadênci
   `RouteServiceProvider`, grupo `api` + prefixo `/api`); fallback em `routes/api/Api.php`.
   Cada arquivo declara só o middleware adicional (`auth:api`, `spelt.webhook`, …).
 - **Migrations** em `database/migrations/{Domínio}/…` (loader recursivo no `AppServiceProvider`).
-- **Contratos** que o produto implementa: `App\Contracts\*` (ex.: `ProductProvisioner`),
-  como o `App\Contracts\Storage\BucketInterface` do Spelt.
+- **Contratos**: `App\Contracts\*`. O produto implementa o `ProductProvisioner`; o
+  `Storage\BucketInterface` já vem implementado (seção "Storage de objetos").
 - Ao criar QUALQUER classe nova, primeiro decida o domínio do Model; o resto segue.
 
 ## Tenancy leve — `account_id` é o `tenant_id` daqui
@@ -504,6 +504,87 @@ e a tela de Exportações já funcionam. Na Platform, o botão é
 >
 > Nenhum teste pega isso: `Storage::fake` roda no mesmo processo e com o mesmo usuário. O que
 > a suíte trava é a configuração.
+
+## Storage de objetos — um cliente S3 e as envs `STORAGE_*`
+
+Arquivo que o cliente envia mora num bucket: o disco do contêiner some a cada deploy. O cliente veio do Spelt
+(2026-12-22) e atende qualquer provedor que fale S3. **Homologados: MinIO em DEV, DigitalOcean Spaces e AWS S3 em
+produção.** Spec, tabela de envs por provedor, policy da AWS e o roteiro de adoção num produto derivado:
+`docs/technical/object-storage.md`, no repositório do kit.
+
+- **Peças:** `config/storage.php` (`STORAGE_*`) → `App\Contracts\Storage\BucketInterface` →
+  `App\Services\Storage\S3CompatibleBucket` (bind em `AppServiceProvider::resolveBucketAdapter()`).
+- 🔴 **Injete o `BucketInterface` no construtor.** Nunca instancie o `S3CompatibleBucket` num controller ou service
+  de domínio, e nunca `env()` fora de `config/`.
+- 🔴 **Provedor é dado, nunca classe nem `if`.** O que distingue MinIO, Spaces e AWS é valor de env: endpoint,
+  região, `STORAGE_PATH_STYLE` (bucket no caminho, só o MinIO) e `STORAGE_ACL` (`false` na AWS, que nasce com ACL
+  desligada e recusa o envio que traz `x-amz-acl`).
+- 🔴 **Objeto público mora sob `public/`** (`BucketInterface::PUBLIC_PREFIX`), o resto sob `private/`. É o prefixo
+  que o bucket libera para leitura: por ACL no Spaces, por policy na AWS e no MinIO.
+- 🔴 **Depois de mexer em `STORAGE_*`: `php artisan storage:check`** (no Coolify, env só entra com Redeploy). Ele
+  recusa bucket vazio e endpoint com o bucket no host antes de chamar o provedor, e faz a sonda: envio privado,
+  leitura, URL pré-assinada, **privado recusado sem assinatura** (acusa bucket inteiro público), envio público aberto
+  pela URL gravada, listagem e exclusão. Ambiente novo de DEV: `storage:check --create` (cria o bucket com leitura
+  pública só de `public/*`; em produção se recusa).
+- **Credencial própria:** `STORAGE_KEY`/`STORAGE_SECRET`. Não reaproveite a `AWS_*` de outro serviço.
+- **Sem `STORAGE_BUCKET`** o produto sobe normalmente e o envio de arquivo fica desligado, com o motivo na tela.
+  Web, worker e scheduler precisam das mesmas chaves.
+- **Testes:** `Tests\Support\Storage\InMemoryBucket::fake()` troca o contrato por um bucket em memória e liga o
+  storage na config; o teste pergunta `keys()`, `has()`, `acl()`, `body()`. O `phpunit.xml` zera `STORAGE_*`: o
+  `.env` de DEV aponta para o MinIO de verdade, e teste nenhum sai para a rede. O cliente em si é testado com
+  `Aws\MockHandler` (`tests/Unit/Storage/S3CompatibleBucketTest.php`).
+- A exportação segue no disco `exports` (`config/filesystems.php`): o arquivo dela vence em dias.
+
+## Anexos — a máquina está pronta, faltam os usos
+
+Para o produto aceitar arquivo em algum lugar, é **um passo**: uma entrada em
+`app/Services/File/AttachmentCatalog.php`.
+
+```php
+'deal' => [
+    'label' => 'Arquivos do negócio',
+    'model' => Deal::class,          // o dono; a tabela dele tem `account_id` (ou é a própria Account)
+    'public' => false,               // true = imagem aberta pela URL do bucket
+    'max_files' => 10,
+    'max_kilobytes' => 10240,
+    'extensions' => ['pdf', 'png', 'jpg', 'jpeg', 'docx', 'xlsx'],
+    // opcionais: 'replace' => true (no limite, o novo tira o mais antigo: avatar, logo)
+    //            'admin_only' => true (só quem administra a conta envia e exclui)
+],
+```
+
+Não há passo 2: envio, limite, download conferindo a conta, exclusão, limpeza e eliminação da conta já funcionam.
+Na Platform, o cartão é `<x-shared.attachments type="deal" owner="deal.id" />`.
+
+| Rota (`auth:api` + `spelt.access`) | O que faz |
+|---|---|
+| `GET /api/file/attachments?type=&id=` | Arquivos do dono, limites do uso, `enabled`/`disabled_reason`, `can_manage` |
+| `POST /api/file/attachments` (multipart: `type`, `id`, `file`) | Envia. Fora do que o uso aceita: 422 em `errors.file`; limite, storage desligado ou provedor fora: 400 |
+| `GET /api/file/attachments/{id}/download` | Entrega o arquivo em fluxo, com o nome original. Objeto sumido: 410 |
+| `DELETE /api/file/attachments/{id}` | Apaga a linha e o objeto |
+
+### O que o kit já decidiu por você
+
+| Decisão | Por quê |
+|---|---|
+| Objeto antes da linha no envio, linha antes do objeto na exclusão | Falha no meio deixa no máximo um objeto sem linha, que a limpeza recolhe. O contrário mostraria na tela um arquivo que não abre. |
+| Chave `{private\|public}/attachments/{conta}/{uso}/{dono}/{id}.{ext}` | Leva id, nunca o nome: nome de cliente tem acento, barra e dado pessoal. A conta logo depois da raiz deixa a eliminação da conta apagar tudo com dois prefixos. |
+| Privado só sai pela API | Devolver a URL do bucket, mesmo assinada, entrega o arquivo a quem receber o link, sem sessão e sem registro de acesso. |
+| Público só para imagem (`png`, `jpg`, `jpeg`, `webp`, `gif`) | O público é servido pelo bucket a qualquer um, para sempre. PDF de cliente não mora ali; HTML e SVG servidos pelo bucket viram página com script (o kit não tem o `SvgSanitizer` do Spelt). Uso público com outra extensão lança `LogicException`. |
+| `extensions` **e** `mimes` na validação | A primeira olha o nome, a segunda o conteúdo: executável renomeado para `.pdf` cai na segunda. |
+| Limite por dono conferido sob trava no dono | Dois envios simultâneos não passam do limite. |
+| Dono procurado DENTRO da conta | O `id` vem da tela. Dono de outra conta responde 404; anexo de outra conta, 403. |
+| `attachment:purge` diário, só dentro de `attachments/` | Apaga objeto sem linha com mais de 1 h e linha cujo dono não existe mais. O que o produto grava no bucket por conta própria usa outra raiz (`private/media/…`) e não é tocado. Uso que saiu do catálogo só gera aviso. |
+| Sem hook de `deleting` no dono | Quem apaga o dono chama `AttachmentService::deleteFor($dono)`, à vista no service. Arquivo sumindo porque um seed apagou um model é efeito que ninguém vê. |
+
+- **Dono do arquivo:** o model usa `Traits\Concerns\HasAttachments` (só a relação `attachments()`).
+- **Regra a mais por uso** (quem pode enviar, o que acontece depois): escreva o controller do produto chamando
+  `AttachmentService::store($uso, $dono, $arquivo, $usuario)`; o controller genérico é o caminho padrão, não o único.
+- **Eliminação da conta:** `file_attachments` já está no plano do `AccountPurgeService`, e os objetos dos dois
+  prefixos da conta saem depois do commit.
+- **Arquivo grande:** o envio lê o arquivo inteiro na memória (`putObject`). O teto é o `max_kilobytes` do uso e o
+  limite de upload do PHP e do nginx. Para vídeo e afins, o contrato tem multipart com URL pré-assinada por parte.
+- Testes: `tests/Feature/AttachmentTest.php` (usos de mentira com `AttachmentCatalog::fake()` + `InMemoryBucket`).
 
 ---
 

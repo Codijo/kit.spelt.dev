@@ -7,6 +7,7 @@ use App\Models\Core\Account\Account;
 use App\Models\Core\Account\User;
 use App\Models\Export\Export;
 use App\Services\Billing\CreditService;
+use App\Services\File\AttachmentService;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -20,8 +21,8 @@ use Illuminate\Support\Facades\DB;
  *
  * ── O que sai e o que fica ───────────────────────────────────────────────
  *
- * Sai tudo o que o cliente criou ou usou: exportações (linha e arquivo), log de IA, usuários,
- * tokens e as tabelas do produto (productPlan()). Se ele voltar, é como se nunca tivesse sido cliente.
+ * Sai tudo o que o cliente criou ou usou: exportações (linha e arquivo), anexos (linha e objeto no
+ * bucket), log de IA, usuários, tokens e as tabelas do produto (productPlan()). Se ele voltar, é como se nunca tivesse sido cliente.
  * Saem também os avisos enviados pelo Spelt (`spelt_product_notifications`): o que foi dito ao
  * cliente é dado de uso. A chave de idempotência continua valendo no Spelt, então um fato antigo
  * detectado de novo devolve o disparo de antes e não reenvia o e-mail.
@@ -49,7 +50,10 @@ class AccountPurgeService
      */
     public const KEPT_TABLES = ['billing_subscriptions', 'billing_credit_ledger', 'billing_credit_refunds', 'core_account_access_logs'];
 
-    public function __construct(private readonly CreditService $credits) {}
+    public function __construct(
+        private readonly CreditService $credits,
+        private readonly AttachmentService $attachments,
+    ) {}
 
     /** Prazo em dias; zero ou negativo desliga a eliminação. */
     public function retentionDays(): int
@@ -149,6 +153,8 @@ class AccountPurgeService
         });
 
         $files->each->deleteFile();
+        // Os anexos da conta no bucket, pelos dois prefixos dela (privado e público).
+        $this->attachments->deleteAccountFiles($account->id);
         CreditService::forgetBalance($account);
 
         return ['status' => 'purged', 'removed' => $removed];
@@ -188,8 +194,9 @@ class AccountPurgeService
      *       'icp_rules' => fn () => DB::table('icp_rules')->whereIn('icp_id', $ids('icp_icps')),
      *   ];
      *
-     * Dado fora do banco (arquivo, bucket, índice de busca) sai no purge(), depois do commit, como
-     * os arquivos de exportação.
+     * Dado fora do banco (arquivo, índice de busca) sai no purge(), depois do commit, como os arquivos
+     * de exportação. Arquivo enviado pelo módulo de Anexos já sai sozinho; objeto que o produto grava
+     * no bucket por conta própria (fora da raiz `attachments/`) é apagado aqui pelo produto.
      *
      * @param  callable(string): (callable(): Builder)  $byAccount  linhas da tabela com o `account_id` da conta
      * @param  callable(string): Builder  $ids  subconsulta com os `id` da tabela para a conta
@@ -217,6 +224,7 @@ class AccountPurgeService
                 ->where('tokenable_type', (new User)->getMorphClass())
                 ->whereIn('tokenable_id', $ids('core_account_users')),
             'exports' => $byAccount('exports'),
+            'file_attachments' => $byAccount('file_attachments'),
             ...$this->productPlan($account, $byAccount, $ids),
             'spelt_product_notifications' => $byAccount('spelt_product_notifications'),
             'ai_usage_logs' => $byAccount('ai_usage_logs'),

@@ -48,7 +48,7 @@ Roteiro em blocos, na ordem de dependência.
 | # | Bloco | Gate | Estado |
 |---|---|---|---|
 | 1 | Camada de storage na API: `aws/aws-sdk-php`, `config/storage.php`, `BucketInterface`, `S3CompatibleBucket`, `ObjectContentType`, bind, `storage:check`, `.env.example` | `S3CompatibleBucketTest` e `CheckStorageTest`; `storage:check` verde no MinIO de DEV | ✅ |
-| 2 | Módulo de Anexos na API: `file_attachments`, `AttachmentCatalog`, `AttachmentService`, rotas, `attachment:purge`, eliminação da conta | `AttachmentTest`, `AccountPurgeTest`; suíte inteira verde | ⬜ |
+| 2 | Módulo de Anexos na API: `file_attachments`, `AttachmentCatalog`, `AttachmentService`, rotas, `attachment:purge`, eliminação da conta | `AttachmentTest`, `AccountPurgeTest`; suíte inteira verde | ✅ |
 | 3 | Platform: `<x-shared.attachments>` (enviar, baixar, excluir) | 👤 teste visual numa tela de exemplo | ⬜ |
 | 4 | Documentação: `docs/technical/object-storage.md`, `CLAUDE.md` da API e da Platform, `README.md`, `starter-kit.md`, onboarding do `deploy.spelt.dev` | — | ⬜ |
 | 5 | Roteiro de adoção para produto derivado, com a Fábrica de Lead como primeiro caso | 👤 a Fábrica roda o roteiro | ⬜ |
@@ -73,8 +73,11 @@ O produto declara **onde** aceita arquivo; o kit entrega o resto.
 - `Models\File\Attachment` (`file_attachments`): conta, autor, uso, dono (`attachable_type`/`attachable_id`, texto, sem
   FK, serve a ULID e a inteiro), nome original, chave no bucket, tamanho, tipo, checksum, `is_public`, `url`.
 - `Services\File\AttachmentService`: `store()`, `delete()`, `deleteFor($dono)`, `deleteAccountFiles()`, `orphans()`.
-  A chave é `{private|public}/{conta}/{uso}/{dono}/{id}.{ext}`: leva id, nunca o nome. O objeto é gravado antes da
-  linha e apagado depois dela; o limite por dono é conferido sob trava.
+  A chave é `{private|public}/attachments/{conta}/{uso}/{dono}/{id}.{ext}`: leva id, nunca o nome. A raiz
+  `attachments/` é do módulo, e a limpeza de órfãos só olha dentro dela: o que o produto gravar no bucket por conta
+  própria usa outra raiz. O objeto é gravado antes da linha e apagado depois dela; o limite por dono é conferido sob
+  trava. Chaves opcionais do catálogo: `replace` (no limite, o envio novo tira o mais antigo: avatar, logo) e
+  `admin_only` (só quem administra a conta envia e exclui).
 - Público só para imagem de lista fechada (`png`, `jpg`, `jpeg`, `webp`, `gif`), conferida pelo conteúdo. SVG fica
   fora: o kit não tem o sanitizador do Spelt.
 - Rotas (`auth:api` + `spelt.access`): `GET /file/attachments?type=&id=`, `POST /file/attachments` (multipart),
@@ -82,7 +85,8 @@ O produto declara **onde** aceita arquivo; o kit entrega o resto.
   conta.
 - Sem bucket configurado o módulo responde `enabled: false` e recusa o envio com mensagem: a tela mostra a ação
   desabilitada com o motivo, o resto do produto sobe normalmente.
-- `attachment:purge` diário: objeto sem linha (com mais de 1 h) e linha cujo dono não existe mais.
+- `attachment:purge` diário: objeto sem linha (com mais de 1 h) e linha cujo dono não existe mais. Uso que saiu do
+  catálogo não tem arquivo apagado: só avisa.
 - `AccountPurgeService`: `file_attachments` no plano; os objetos dos dois prefixos da conta saem depois do commit.
 - `Tests\Support\Storage\InMemoryBucket`: o bucket em memória que os testes do produto usam no lugar do contrato.
 

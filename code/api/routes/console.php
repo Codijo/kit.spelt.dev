@@ -18,6 +18,10 @@ Schedule::command('spelt:credit:flush')->everyFiveMinutes()->withoutOverlapping(
 // Diário e de madrugada: apagar arquivo é I/O, e ninguém está exportando às 3h.
 Schedule::command('export:purge')->dailyAt('03:20');
 
+// Sobras dos anexos: linha cujo dono foi apagado e objeto no bucket sem linha (AttachmentService). Sem
+// `STORAGE_*` o comando sai sem fazer nada. Depois do expurgo das exportações, pelo mesmo motivo de horário.
+Schedule::command('attachment:purge')->dailyAt('03:30');
+
 // Históricos vencidos: webhooks recebidos do Spelt (WebhookEvent::prunable()), em 90 dias; registros
 // de acesso (AccessLog::prunable()), em 7 meses. Os models vão explícitos: sem `--model`, o comando
 // varre app/Models atrás de qualquer Prunable, e um model novo entraria na limpeza sem ninguém decidir.
