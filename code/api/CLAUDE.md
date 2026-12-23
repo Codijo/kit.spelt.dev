@@ -562,6 +562,7 @@ Na Platform, o cartão é `<x-shared.attachments type="deal" owner="deal.id" />`
 | `POST /api/file/attachments` (multipart: `type`, `id`, `file`) | Envia. Fora do que o uso aceita: 422 em `errors.file`; limite, storage desligado ou provedor fora: 400 |
 | `GET /api/file/attachments/{id}/download` | Entrega o arquivo em fluxo, com o nome original. Objeto sumido: 410 |
 | `DELETE /api/file/attachments/{id}` | Apaga a linha e o objeto |
+| `PUT /api/file/uploads/{token}` (sem credencial) | Recebe o arquivo no endereço de uso único. Ver "Quem só manda JSON" abaixo |
 
 ### O que o kit já decidiu por você
 
@@ -584,6 +585,12 @@ Na Platform, o cartão é `<x-shared.attachments type="deal" owner="deal.id" />`
   exclusão, o dono pode não existir mais.
 - **Quem pode enviar, ou outra rota** (a API pública do produto): escreva o controller do produto chamando
   `AttachmentService::store($uso, $dono, $arquivo, $usuario)`; o controller genérico é o caminho padrão, não o único.
+- **Quem só manda JSON** (um agente pelo servidor MCP do produto): o controller do produto confere o acesso e chama
+  `AttachmentUploadLinkService::create($uso, $dono, $usuario, $nome, $contexto)`. O endereço vale 10 minutos e uma
+  tentativa, e já nasce preso ao dono; o arquivo vai por `curl -T arquivo.pdf "<endereço>"`, com as regras do uso, e a
+  resposta traz o `checksum` (SHA-256). No envio, usuário, assinatura, papel e dono são lidos de novo; o que só o
+  produto conhece (a conexão de API) entra por `AttachmentUploadLinkService::authorizeUsing()`. O kit não cria endereço
+  por rota nenhuma.
 - **Eliminação da conta:** `file_attachments` já está no plano do `AccountPurgeService`, e os objetos dos dois
   prefixos da conta saem depois do commit.
 - **Arquivo grande:** o envio lê o arquivo inteiro na memória (`putObject`). O teto é o `max_kilobytes` do uso e o
@@ -591,7 +598,8 @@ Na Platform, o cartão é `<x-shared.attachments type="deal" owner="deal.id" />`
 - **Usos de exemplo:** só em `local`, o catálogo traz `example_document`, `example_avatar` e `example_contract`
   (`AttachmentCatalog::examples()`), que sustentam a tela `/dev/attachments` da Platform. Apague o método quando
   declarar o primeiro uso de verdade.
-- Testes: `tests/Feature/AttachmentTest.php` (usos de mentira com `AttachmentCatalog::fake()` + `InMemoryBucket`).
+- Testes: `tests/Feature/AttachmentTest.php` e `AttachmentUploadLinkTest.php` (usos de mentira com
+  `AttachmentCatalog::fake()` + `InMemoryBucket`).
 
 ---
 

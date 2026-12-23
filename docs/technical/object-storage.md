@@ -164,9 +164,9 @@ quatro edições em arquivo existente.
 | `config/storage.php` | |
 | `app/Contracts/Storage/BucketInterface.php` · `app/Services/Storage/S3CompatibleBucket.php` · `app/Support/Storage/ObjectContentType.php` | cliente |
 | `app/Console/Commands/Storage/CheckStorageCommand.php` | `storage:check` |
-| `app/Models/File/Attachment.php` · `app/Services/File/*` · `app/Http/Controllers/File/AttachmentController.php` · `routes/api/File/AttachmentRoute.php` · `app/Traits/Concerns/HasAttachments.php` · `app/Events/File/*` · `app/Console/Commands/File/PurgeAttachmentsCommand.php` | Anexos |
+| `app/Models/File/Attachment.php` · `app/Services/File/*` · `app/Http/Controllers/File/*` · `routes/api/File/*` · `app/Traits/Concerns/HasAttachments.php` · `app/Events/File/*` · `app/Console/Commands/File/PurgeAttachmentsCommand.php` | Anexos |
 | `database/migrations/File/2026_12_22_000001_create_file_attachments_table.php` | |
-| `tests/Support/Storage/InMemoryBucket.php` · `tests/Unit/Storage/*` · `tests/Feature/Storage/*` · `tests/Feature/AttachmentTest.php` | testes |
+| `tests/Support/Storage/InMemoryBucket.php` · `tests/Unit/Storage/*` · `tests/Feature/Storage/*` · `tests/Feature/AttachmentTest.php` · `tests/Feature/AttachmentUploadLinkTest.php` | testes |
 
 | Editar | O quê |
 |---|---|
@@ -227,6 +227,7 @@ objetos para a raiz do módulo, ou mantenha a limpeza antiga até movê-los.
   paginada, env → config, driver → cliente (`Aws\MockHandler`, sem rede).
 - `tests/Feature/Storage/CheckStorageTest.php`: o `storage:check`, inclusive o bucket inteiro público.
 - `tests/Feature/AttachmentTest.php`: o módulo de Anexos com usos de mentira.
+- `tests/Feature/AttachmentUploadLinkTest.php`: o envio por endereço de uso único (agente pelo MCP).
 - Teste do produto: `InMemoryBucket::fake()` no `beforeEach`; nenhum teste fala com bucket de verdade (o
   `phpunit.xml` zera `STORAGE_*`).
 
