@@ -1,5 +1,10 @@
 import axios from 'axios';
 
+/** O dia em São Paulo (AAAA-MM-DD) de um instante, qualquer que seja o fuso do navegador. */
+const businessDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+
 /**
  * Store global com o contexto do usuário (/me). Carregado UMA vez pela shell e
  * consumido por header, sidebar e páginas (identidade + gating sem refetch por tela).
@@ -81,10 +86,15 @@ export default () => ({
     const end = this.trialEndsAt();
     return !!end && end > new Date();
   },
+  /**
+   * Dias de CALENDÁRIO até o fim do teste, em São Paulo: 0 é hoje, 1 é amanhã. Contar blocos de 24h
+   * diria "termina amanhã" na manhã do último dia.
+   */
   trialDaysLeft() {
     const end = this.trialEndsAt();
     if (!end) return null;
-    return Math.max(0, Math.ceil((end - new Date()) / 86400000));
+    const days = (Date.parse(businessDay.format(end)) - Date.parse(businessDay.format(new Date()))) / 86400000;
+    return Math.max(0, days);
   },
 
   /** Caminho no portal Customer para cada tipo de nudge. */

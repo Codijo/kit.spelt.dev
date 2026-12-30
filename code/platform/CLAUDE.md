@@ -102,6 +102,8 @@ acontecem. A instigação vive no produto:
 - **`$store.me.nudge()`** (em `js/stores/me.js`) — deriva do `/me` o nudge mais relevante (ou
   `null`): assinatura inativa → trial acabando (via `trial_ends_at`, pois o enum de status do
   mirror **não tem** `trial`) → créditos baixos/zerados (limite 5, ajuste por produto).
+  Os dias que faltam são de calendário em São Paulo (`trialDaysLeft()`), não blocos de 24h. Mexeu na conta, rode
+  `node --test tests/Browser/trial_days.test.mjs` no container.
 - **`partials/conversion_nudge.blade.php`** — banner global no topo do `layout.guard`, dirigido
   pelo `nudge()`; o CTA chama `managePortal(portalTarget(action))` (deep-link `subscription`/
   `credits` — honrado quando o portal Customer suportar redirect pós-SSO; senão cai na raiz).
